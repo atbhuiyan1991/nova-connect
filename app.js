@@ -31,7 +31,7 @@
     const email=$("email").value.trim(),password=$("password").value;
     if(!email||password.length<8)return msg("authMessage","সঠিক Email এবং অন্তত ৮ অক্ষরের Password দাও।",true);
     const {error}=await supabase.auth.signUp({email,password});
-    msg("authMessage",error?error.message:"Account তৈরি হয়েছে। Email confirmation চালু থাকলে inbox থেকে verify করো।",!!error);
+    msg("authMessage",error?error.message:"Account তৈরি হয়েছে। Email confirmation চালু থাকলে inbox থেকে verify করো।",!!error);
   };
   $("signInBtn").onclick=async()=>{
     const {data,error}=await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
@@ -61,7 +61,7 @@
     history.replaceState({}, "", `${location.pathname}?room=${encodeURIComponent(roomId)}`);
   }
   $("createRoomBtn").onclick=async()=>{
-    try{await makeRoom();await subscribeRoom();msg("pairMessage","Room তৈরি হয়েছে। অন্য ডিভাইসে একই account দিয়ে sign in করে QR link খুলে Join করো.");}
+    try{await makeRoom();await subscribeRoom();msg("pairMessage","Room তৈরি হয়েছে। অন্য ডিভাইসে একই account দিয়ে sign in করে QR link খুলে Join করো.");}
     catch(e){msg("pairMessage",e.message,true);}
   };
   $("copyRoomBtn").onclick=async()=>{await navigator.clipboard.writeText(roomId);msg("pairMessage","Room ID copied.");};
@@ -74,7 +74,7 @@
     const id=$("joinRoomId").value.trim()||new URLSearchParams(location.search).get("room");
     if(!id)return msg("pairMessage","Room ID দাও।",true);
     const {data,error}=await supabase.from("device_rooms").select("id").eq("id",id).maybeSingle();
-    if(error||!data)return msg("pairMessage","Room পাওয়া যায়নি। দুই ডিভাইসে একই account ব্যবহার করো।",true);
+    if(error||!data)return msg("pairMessage","Room পাওয়া যায়নি। দুই ডিভাইসে একই account ব্যবহার করো।",true);
     roomId=data.id;displayRoom();await subscribeRoom();msg("pairMessage","Room joined. এখন Connect devices চাপো।");
   };
   const urlRoom=new URLSearchParams(location.search).get("room");
@@ -98,13 +98,13 @@
     if(pc)pc.close();
     pc=new RTCPeerConnection(rtcConfig);
     pc.onicecandidate=e=>{if(e.candidate)sendSignal({type:"candidate",candidate:e.candidate.toJSON()}).catch(()=>{});};
-    pc.onconnectionstatechange=()=>{const connected=pc.connectionState==="connected";if(connected)msg("pairMessage","দুই ডিভাইস Connected হয়েছে।");if(["failed","disconnected","closed"].includes(pc.connectionState))setConnected(false);};
+    pc.onconnectionstatechange=()=>{const connected=pc.connectionState==="connected";if(connected)msg("pairMessage","দুই ডিভাইস Connected হয়েছে।");if(["failed","disconnected","closed"].includes(pc.connectionState))setConnected(false);};
     pc.ondatachannel=e=>setupDataChannel(e.channel);
     return pc;
   }
   function setupDataChannel(dc){
     dataChannel=dc;dc.binaryType="arraybuffer";
-    dc.onopen=()=>{setConnected(true);notify("NOVA CONNECT","ডিভাইস Connected হয়েছে।");};
+    dc.onopen=()=>{setConnected(true);notify("NOVA CONNECT","ডিভাইস Connected হয়েছে।");};
     dc.onclose=()=>setConnected(false);
     dc.onmessage=e=>receiveData(e.data);
   }
@@ -116,7 +116,7 @@
       dataChannel=pc.createDataChannel("nova-files",{ordered:true});setupDataChannel(dataChannel);
       const offer=await pc.createOffer();await pc.setLocalDescription(offer);
       await sendSignal({type:"offer",sdp:offer.sdp});
-      msg("pairMessage","Connection offer পাঠানো হয়েছে। অন্য ডিভাইসেও Connect চাপো না—Room join করে অপেক্ষা করো।");
+      msg("pairMessage","Connection offer পাঠানো হয়েছে। অন্য ডিভাইসেও Connect চাপো না—Room join করে অপেক্ষা করো।");
     }catch(e){msg("pairMessage",e.message,true);}
   };
   async function handleSignal(p){
@@ -149,7 +149,7 @@
     return new Promise(resolve=>{dc.bufferedAmountLowThreshold=256*1024;dc.onbufferedamountlow=()=>resolve();});
   }
   async function sendFile(file){
-    if(!dataChannel||dataChannel.readyState!=="open")throw new Error("ডিভাইস Connected নয়।");
+    if(!dataChannel||dataChannel.readyState!=="open")throw new Error("ডিভাইস Connected নয়।");
     const id=crypto.randomUUID(),total=Math.ceil(file.size/CHUNK);
     dataChannel.send(JSON.stringify({kind:"file-start",id,name:file.name,size:file.size,type:file.type||"application/octet-stream",total}));
     for(let i=0;i<total;i++){
@@ -163,13 +163,13 @@
   $("fileInput").onchange=async e=>{
     const list=[...e.target.files];if(!list.length)return;
     $("transferProgress").classList.remove("hidden");
-    try{for(const f of list){msg("transferMessage",`Sending ${f.name}...`);await sendFile(f);}msg("transferMessage","সব ফাইল পাঠানো হয়েছে।");}
+    try{for(const f of list){msg("transferMessage",`Sending ${f.name}...`);await sendFile(f);}msg("transferMessage","সব ফাইল পাঠানো হয়েছে।");}
     catch(err){msg("transferMessage",err.message,true);}
     e.target.value="";
   };
   $("sendTextBtn").onclick=()=>{
     const text=$("quickText").value.trim();if(!text)return;
-    dataChannel.send(JSON.stringify({kind:"text",text}));$("quickText").value="";msg("transferMessage","Message পাঠানো হয়েছে।");
+    dataChannel.send(JSON.stringify({kind:"text",text}));$("quickText").value="";msg("transferMessage","Message পাঠানো হয়েছে।");
   };
   function receiveData(raw){
     if(typeof raw!=="string")return;
@@ -194,7 +194,7 @@
   }
   $("notifyBtn").onclick=async()=>{
     if(!("Notification"in window))return msg("notifyMessage","এই Browser Notification API সমর্থন করে না।",true);
-    const p=await Notification.requestPermission();msg("notifyMessage",p==="granted"?"Browser notifications enabled.":"Notification permission দেওয়া হয়নি।",p!=="granted");
+    const p=await Notification.requestPermission();msg("notifyMessage",p==="granted"?"Browser notifications enabled.":"Notification permission দেওয়া হয়নি।",p!=="granted");
   };
   $("joinRoomBtn").disabled=false;
   if("serviceWorker"in navigator && location.protocol.startsWith("http"))navigator.serviceWorker.register("./service-worker.js").catch(()=>{});
