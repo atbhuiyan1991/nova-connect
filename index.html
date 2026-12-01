@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="NOVA CONNECT — personal iPhone and Chromebook bridge">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <title>NOVA CONNECT</title>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand"><div class="brand-icon">N</div><div><h1>NOVA CONNECT</h1><p>PERSONAL DEVICE BRIDGE</p></div></div>
+      <div class="status"><span id="netDot" class="dot"></span><span id="netText">Offline</span></div>
+    </header>
+
+    <main>
+      <section id="authPanel" class="panel">
+        <div class="section-title"><div><span class="eyebrow">SECURE ACCESS</span><h2>নিজের অ্যাকাউন্টে প্রবেশ</h2></div><span class="pill">Private</span></div>
+        <p class="muted">iPhone ও Chromebook—দুই ডিভাইসেই একই Supabase account দিয়ে Sign in করবে।</p>
+        <label>Email<input id="email" type="email" autocomplete="username" placeholder="you@example.com"></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" placeholder="কমপক্ষে ৮ অক্ষর"></label>
+        <div class="actions"><button id="signInBtn" class="primary">Sign in</button><button id="signUpBtn" class="secondary">Create account</button></div>
+        <p id="authMessage" class="message" aria-live="polite"></p>
+      </section>
+
+      <section id="appPanel" class="hidden">
+        <section class="panel welcome">
+          <div><span class="eyebrow">DEVICE BRIDGE</span><h2>তোমার ডিভাইস, এক জায়গায়</h2><p class="muted" id="userLabel"></p></div>
+          <button id="signOutBtn" class="ghost small">Sign out</button>
+        </section>
+
+        <section class="grid">
+          <article class="panel device-card">
+            <div class="card-icon">⌁</div><div><h3>Connection</h3><p id="connectionState" class="muted">Not connected</p></div>
+            <span id="connectionPill" class="pill">Waiting</span>
+          </article>
+          <article class="panel device-card">
+            <div class="card-icon">⇄</div><div><h3>Transfer</h3><p class="muted">Direct WebRTC transfer</p></div>
+            <span class="pill green">P2P</span>
+          </article>
+        </section>
+
+        <section class="panel">
+          <div class="section-title"><div><span class="eyebrow">PAIR DEVICES</span><h2>ডিভাইস Pair করো</h2></div></div>
+          <p class="muted">এক ডিভাইসে Room তৈরি করো, অন্য ডিভাইসে Room ID দিয়ে Join করো। দুই ডিভাইসেই একই অ্যাকাউন্টে Sign in থাকতে হবে।</p>
+          <div class="actions"><button id="createRoomBtn" class="primary">Create pairing room</button></div>
+          <div id="roomArea" class="room-area hidden">
+            <div class="qr-wrap"><div id="qr"></div></div>
+            <label>Room ID<input id="roomId" readonly></label>
+            <div class="actions"><button id="copyRoomBtn" class="secondary">Copy Room ID</button><button id="shareRoomBtn" class="secondary">Share link</button></div>
+          </div>
+          <div class="join-row">
+            <label>অন্য ডিভাইসের Room ID<input id="joinRoomId" placeholder="Room ID paste করো"></label>
+            <button id="joinRoomBtn" class="secondary">Join room</button>
+          </div>
+          <div class="actions"><button id="connectBtn" class="primary" disabled>Connect devices</button><button id="leaveBtn" class="ghost" disabled>Disconnect</button></div>
+          <p id="pairMessage" class="message" aria-live="polite"></p>
+        </section>
+
+        <section class="panel">
+          <div class="section-title"><div><span class="eyebrow">DIRECT TRANSFER</span><h2>ফাইল ও ছবি পাঠাও</h2></div><span class="pill green">No cloud file storage</span></div>
+          <p class="muted">Transfer চালাতে দুই ডিভাইস Connected থাকতে হবে। ফাইল সরাসরি WebRTC Data Channel দিয়ে যাবে।</p>
+          <label class="file-pick">ফাইল নির্বাচন করো<input id="fileInput" type="file" multiple disabled></label>
+          <div id="transferProgress" class="progress hidden"><div id="progressBar"></div></div>
+          <p id="transferMessage" class="message" aria-live="polite"></p>
+          <div class="divider"></div>
+          <label>Quick message<textarea id="quickText" rows="3" placeholder="Text বা link লিখে পাঠাও..." disabled></textarea></label>
+          <button id="sendTextBtn" class="secondary" disabled>Send message</button>
+          <div id="receivedArea" class="received"></div>
+        </section>
+
+        <section class="panel">
+          <div class="section-title"><div><span class="eyebrow">NOTIFICATIONS</span><h2>Browser alerts</h2></div></div>
+          <p class="muted">এই সংস্করণে Connection ও File Transfer alert দেখাবে। iPhone-এর Phone/SMS/WhatsApp-এর system notification অন্য অ্যাপে forward করতে iOS সাধারণত অনুমতি দেয় না।</p>
+          <button id="notifyBtn" class="secondary">Enable browser notifications</button>
+          <p id="notifyMessage" class="message"></p>
+        </section>
+
+        <footer> N O V A &nbsp; C O N N E C T <span>v1.0 MVP</span></footer>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
