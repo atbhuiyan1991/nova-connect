@@ -63,7 +63,7 @@ $$;
 create or replace function public.nova_reclaim_peer(
   p_room uuid, p_device_id text, p_session_id text
 ) returns boolean
-language plpgsql security definer set search_path = public as $
+language plpgsql security definer set search_path = public as $$
 declare
   v_member public.device_room_members%rowtype;
 begin
@@ -93,7 +93,7 @@ begin
        or public.nova_active_peers.device_id = p_device_id;
   return found;
 end;
-$;
+$$;
 
 create or replace function public.nova_release_peer(
   p_room uuid, p_device_id text, p_session_id text
