@@ -60,6 +60,38 @@ begin
 end;
 $$;
 
+create or replace function public.nova_reclaim_peer(
+  p_room uuid, p_device_id text, p_session_id text
+) returns boolean
+language plpgsql security definer set search_path = public as $
+declare
+  v_member public.device_room_members%rowtype;
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  if coalesce(length(p_device_id),0) < 8 or coalesce(length(p_device_id),0) > 64
+     or coalesce(length(p_session_id),0) < 16 or coalesce(length(p_session_id),0) > 128 then
+    raise exception 'bad_peer_identity';
+  end if;
+
+  select * into v_member from public.device_room_members
+   where room_id = p_room and user_id = auth.uid()
+     and device_id = p_device_id and status = 'approved';
+  if not found then return false; end if;
+
+  insert into public.nova_active_peers(room_id,user_id,device_id,session_id,claimed_at,expires_at)
+  values (p_room,auth.uid(),p_device_id,p_session_id,now(),now()+interval '90 seconds')
+  on conflict (room_id) do update
+    set user_id = excluded.user_id,
+        device_id = excluded.device_id,
+        session_id = excluded.session_id,
+        claimed_at = now(),
+        expires_at = now()+interval '90 seconds'
+    where public.nova_active_peers.expires_at <= now()
+       or public.nova_active_peers.device_id = p_device_id;
+  return found;
+end;
+$;
+
 create or replace function public.nova_release_peer(
   p_room uuid, p_device_id text, p_session_id text
 ) returns boolean
@@ -145,10 +177,12 @@ revoke all on function public.nova_claim_peer(uuid,text,text) from public, anon;
 revoke all on function public.nova_release_peer(uuid,text,text) from public, anon;
 revoke all on function public.nova_revoke_peer(uuid,text) from public, anon;
 revoke all on function public.nova_renew_peer(uuid,text,text) from public, anon;
+revoke all on function public.nova_reclaim_peer(uuid,text,text) from public, anon;
 grant execute on function public.nova_claim_peer(uuid,text,text) to authenticated;
 grant execute on function public.nova_release_peer(uuid,text,text) to authenticated;
 grant execute on function public.nova_revoke_peer(uuid,text) to authenticated;
 grant execute on function public.nova_renew_peer(uuid,text,text) to authenticated;
+grant execute on function public.nova_reclaim_peer(uuid,text,text) to authenticated;
 grant execute on function public.nova_topic_allowed(text) to authenticated;
 
 -- Verification after running:
@@ -157,3 +191,4 @@ grant execute on function public.nova_topic_allowed(text) to authenticated;
 -- select has_function_privilege('authenticated','public.nova_release_peer(uuid,text,text)','EXECUTE') as release_granted;
 -- select has_function_privilege('authenticated','public.nova_revoke_peer(uuid,text)','EXECUTE') as revoke_granted;
 -- select has_function_privilege('authenticated','public.nova_renew_peer(uuid,text,text)','EXECUTE') as renew_granted;
+-- select has_function_privilege('authenticated','public.nova_reclaim_peer(uuid,text,text)','EXECUTE') as reclaim_granted;
