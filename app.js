@@ -531,8 +531,13 @@
       .select('device_id, session_id, expires_at').eq('room_id', room.id).maybeSingle();
     if (readError) throw readError;
     if (!lease || new Date(lease.expires_at).getTime() <= Date.now()) {
-      await claimActivePeer(true); // মেয়াদ শেষ হলে একই ডিভাইস নতুন lease নিতে পারে
-      saveSession();
+      const nextSession = crypto.randomUUID();
+      const { data: reclaimed, error: reclaimError } = await sb.rpc('nova_reclaim_peer', {
+        p_room: room.id, p_device_id: deviceId, p_session_id: nextSession
+      });
+      if (reclaimError) throw reclaimError;
+      if (reclaimed !== true) { peerLeaseLost = true; throw new Error('peer_session_replaced'); }
+      activePeerSession = nextSession; saveSession(); startPeerLeaseRenewal();
       return;
     }
     if (lease.device_id !== deviceId || lease.session_id !== activePeerSession) { peerLeaseLost = true; clearInterval(peerLeaseTimer); peerLeaseTimer = null; throw new Error('peer_session_replaced'); }
