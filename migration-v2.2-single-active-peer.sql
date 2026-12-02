@@ -73,6 +73,23 @@ begin
 end;
 $$;
 
+
+create or replace function public.nova_revoke_peer(
+  p_room uuid, p_device_id text
+) returns boolean
+language plpgsql security definer set search_path = public as $
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  if not exists (select 1 from public.device_rooms r
+      where r.id = p_room and r.owner_id = auth.uid()) then
+    raise exception 'not_room_owner';
+  end if;
+  delete from public.nova_active_peers
+   where room_id = p_room and device_id = p_device_id;
+  return found;
+end;
+$;
+
 create or replace function public.nova_topic_allowed(p_topic text)
 returns boolean language plpgsql stable security definer set search_path = public as $$
 declare
@@ -106,11 +123,14 @@ $$;
 
 revoke all on function public.nova_claim_peer(uuid,text,text) from public, anon;
 revoke all on function public.nova_release_peer(uuid,text,text) from public, anon;
+revoke all on function public.nova_revoke_peer(uuid,text) from public, anon;
 grant execute on function public.nova_claim_peer(uuid,text,text) to authenticated;
 grant execute on function public.nova_release_peer(uuid,text,text) to authenticated;
+grant execute on function public.nova_revoke_peer(uuid,text) to authenticated;
 grant execute on function public.nova_topic_allowed(text) to authenticated;
 
 -- Verification after running:
 -- select to_regclass('public.nova_active_peers');
 -- select has_function_privilege('authenticated','public.nova_claim_peer(uuid,text,text)','EXECUTE') as claim_granted;
 -- select has_function_privilege('authenticated','public.nova_release_peer(uuid,text,text)','EXECUTE') as release_granted;
+-- select has_function_privilege('authenticated','public.nova_revoke_peer(uuid,text)','EXECUTE') as revoke_granted;
