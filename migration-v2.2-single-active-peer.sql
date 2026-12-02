@@ -77,6 +77,9 @@ begin
    where room_id = p_room and user_id = auth.uid()
      and device_id = p_device_id and status = 'approved';
   if not found then return false; end if;
+  if not exists (select 1 from public.device_rooms where id = p_room and expires_at > now()) then
+    return false;
+  end if;
 
   insert into public.nova_active_peers(room_id,user_id,device_id,session_id,claimed_at,expires_at)
   values (p_room,auth.uid(),p_device_id,p_session_id,now(),now()+interval '90 seconds')
