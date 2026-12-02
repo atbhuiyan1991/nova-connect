@@ -181,6 +181,7 @@ revoke all on function public.nova_release_peer(uuid,text,text) from public, ano
 revoke all on function public.nova_revoke_peer(uuid,text) from public, anon;
 revoke all on function public.nova_renew_peer(uuid,text,text) from public, anon;
 revoke all on function public.nova_reclaim_peer(uuid,text,text) from public, anon;
+revoke all on function public.nova_topic_allowed(text) from public, anon;
 grant execute on function public.nova_claim_peer(uuid,text,text) to authenticated;
 grant execute on function public.nova_release_peer(uuid,text,text) to authenticated;
 grant execute on function public.nova_revoke_peer(uuid,text) to authenticated;
