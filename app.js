@@ -596,6 +596,18 @@
           closePeer(); xfer.detach();
           activePeerDeviceId = lease.device_id; activePeerSession = lease.session_id;
           peerBoot = null;
+          clearInterval(peerLeaseTimer);
+          peerLeaseTimer = setInterval(async () => {
+            if (!room || !room.creator || !activePeerSession) return;
+            try {
+              const { data: current, error: leaseError } = await sb.from('nova_active_peers').select('device_id, session_id, expires_at').eq('room_id', room.id).maybeSingle();
+              if (leaseError) throw leaseError;
+              if (!current || current.device_id !== activePeerDeviceId || current.session_id !== activePeerSession || new Date(current.expires_at).getTime() <= Date.now()) {
+                clearInterval(peerLeaseTimer); peerLeaseTimer = null;
+                closePeer(); xfer.detach(); activePeerDeviceId = null; activePeerSession = null; setState('waiting');
+              }
+            } catch (e) { log('warn', 'Active peer check: ' + e.message); }
+          }, 30000);
         }
         peerSeen = true;
         if (m.name) peerName = String(m.name).slice(0, 40);
@@ -605,8 +617,18 @@
         return;
       }
       if (!activePeerDeviceId || m.from_device_id !== activePeerDeviceId || m.to_device_id !== deviceId || m.peer_session !== activePeerSession) return;
+      if (m.t !== 'bye') {
+        const { data: lease, error } = await sb.from('nova_active_peers').select('device_id, session_id, expires_at').eq('room_id', room.id).maybeSingle();
+        if (error) throw error;
+        if (!lease || lease.device_id !== activePeerDeviceId || lease.session_id !== activePeerSession || new Date(lease.expires_at).getTime() <= Date.now()) return;
+      }
     } else {
       if (!activePeerSession || m.from_device_id !== room.ownerDeviceId || m.to_device_id !== deviceId || m.peer_session !== activePeerSession) return;
+      if (m.t !== 'closed') {
+        const { data: lease, error } = await sb.from('nova_active_peers').select('device_id, session_id, expires_at').eq('room_id', room.id).maybeSingle();
+        if (error) throw error;
+        if (!lease || lease.device_id !== deviceId || lease.session_id !== activePeerSession || new Date(lease.expires_at).getTime() <= Date.now()) return;
+      }
     }
 
     if (m.t === 'offer' && !room.creator) await onOffer(m);
