@@ -13,9 +13,9 @@ const CDN = [
 ];
 const SHELL = [
   "./", "./index.html", "./style.css", "./config.js", "./manifest.webmanifest",
-  "./js/app.js", "./js/transfer.js", "./js/i18n.js",
-  "./assets/icon.svg", "./assets/icon-192.png", "./assets/icon-512.png",
-  "./assets/icon-maskable-512.png", "./assets/apple-touch-icon.png", "./assets/favicon-32.png"
+  "./app.js", "./transfer.js", "./i18n.js",
+  "./icon.svg", "./icon-192.png", "./icon-512.png",
+  "./icon-maskable-512.png", "./apple-touch-icon.png", "./favicon-32.png"
 ];
 
 self.addEventListener("install", (event) => {

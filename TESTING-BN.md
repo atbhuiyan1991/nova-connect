@@ -1,0 +1,54 @@
+# NOVA CONNECT — টেস্ট রিপোর্ট ও চেকলিস্ট
+
+## ১. আমার পরিবেশে কী পরীক্ষা হয়েছে
+| ধরন | কী | ফল |
+|---|---|---|
+| ✅ **স্বয়ংক্রিয় টেস্ট সফল** — `node tests/transfer.test.js` | ফাইল প্রোটোকল (নকল DataChannel জোড়ায়): ৩ MB ফাইল বাইট-বাই-বাইট মেলা, ০-বাইট ফাইল, Unicode text, Decline, Retry, দুই দিক থেকে Cancel, ইচ্ছাকৃত নষ্ট বাইট ধরা (CRC), সংযোগ কাটলে failed + Retry, ack-window (ack না পেলে ৮ MB-এর বেশি পাঠায় না) | ১৫/১৫ পাস |
+| ✅ **স্বয়ংক্রিয় টেস্ট সফল** — `node tests/static-check.js` | HTML ID ↔ JS মিল (৬৯টি), বাংলা/English key সমান (১৯৮টি), Service Worker precache ফাইল আছে, আইকনের আসল মাপ, কোডে secret নেই | সব পাস |
+| ✅ **ব্রাউজারে সিমুলেশন** — `node tests/e2e.mjs` | দুটি আসল Chromium (desktop + iPhone 11 আকার), **আসল WebRTC DataChannel**, আসল app.js: Login, Room তৈরি, ভুল কোডে error, লিংক খুলে auto-join, Approve, দুই দিকে Connected, ২.৫ MB ফাইল SHA-256 মিলেছে, Text দুই দিকে, XSS-নিরাপদ, Decline/Retry, ভাষা বদল, Disconnect | ২২/২২ পাস |
+| ⚠️ **সিমুলেশন (মক)** | ওই E2E-তে Supabase-এর জায়গায় **নকল ব্যাকএন্ড** ছিল। অর্থাৎ আসল RLS, আসল Realtime policy, আসল Auth **পরীক্ষা হয়নি** | — |
+| 🔍 **শুধু কোড-রিভিউ** | `migration-v2.sql`-এর নিরাপত্তা যুক্তি (RLS, SECURITY DEFINER, Realtime policy), Reconnect/backoff, Service Worker আপডেট প্রবাহ | চালিয়ে দেখা হয়নি |
+| ❌ **আমার পরিবেশে পরীক্ষা অসম্ভব** | আসল iPhone Safari/Home Screen, ChromeOS, আসল Supabase, ভিন্ন নেটওয়ার্ক/মোবাইল ডেটা, TURN, নেটওয়ার্ক বদল, iOS লক/background আচরণ, Notification, PWA ইনস্টল, `showSaveFilePicker`, iOS Share Sheet | নিচের চেকলিস্ট |
+
+## ২. তোমার আসল ডিভাইসে চেকলিস্ট (ক্রম মেনে)
+**Supabase / Login**
+- [ ] `migration-v2.sql` চালানোর সময় কোনো লাল error নেই
+- [ ] Sign up → (দরকার হলে) email verify → Sign in, দুই ডিভাইসে
+- [ ] Sign out করে আবার Sign in; পেজ রিফ্রেশে লগইন থাকে
+
+**Pairing**
+- [ ] Chromebook-এ "Pairing session শুরু" → QR + কোড + লিংক আসে
+- [ ] iPhone Camera দিয়ে QR → লিংক খোলে → "অনুমোদনের অপেক্ষায়" বা (একই অ্যাকাউন্টে) সরাসরি এগোয়
+- [ ] ভিন্ন অ্যাকাউন্টে Approve চাপলে দুই পাশে Connected
+- [ ] ভুল কোডে পরিষ্কার error; ১৫ মিনিট পর নতুন ডিভাইস ঢুকতে পারে না
+- [ ] Devices তালিকায় নাম দেখা যায়; Remove করলে আর যুক্ত হতে পারে না
+- [ ] Activity → Debug log-এ `Realtime sig: SUBSCRIBED` দেখা যায় (CHANNEL_ERROR নয়)
+
+**সংযোগ**
+- [ ] একই Wi-Fi: Home-এ "সরাসরি (একই নেটওয়ার্ক)"
+- [ ] iPhone মোবাইল ডেটা + Chromebook Wi-Fi: সংযোগ হয়? না হলে Home-এ কী দেখায়, log কপি করো (TURN লাগতে পারে)
+- [ ] iPhone অ্যাপ বন্ধ না করে Safari/অ্যাপ ৩০ সেকেন্ড background → ফিরে এলে স্বয়ংক্রিয় পুনঃসংযোগ?
+- [ ] Wi-Fi বন্ধ/চালু (বা Wi-Fi ↔ ডেটা বদল) → "আবার সংযোগ হচ্ছে (n/6)" → ফিরে আসে বা ৬ চেষ্টার পর "ব্যর্থ" + "এখনই আবার চেষ্টা" বোতাম
+- [ ] Disconnect চাপলে অন্য পাশ "অপেক্ষায়" যায়, লুপ হয় না
+- [ ] Home → "আগের session-এ ফিরে যাও" কাজ করে
+
+**ফাইল (ছোট থেকে বড়)**
+- [ ] iPhone → Chromebook: ছোট ছবি, PDF, ZIP; Chromebook "গ্রহণ" চাপলে Save dialog আসে
+- [ ] Chromebook → iPhone: ছবি/PDF; গ্রহণ → "Save / Share" → Files বা Photos-এ রাখা যায়?
+- [ ] একসাথে একাধিক ফাইল; Drag & Drop (Chromebook)
+- [ ] ~৫০ MB, তারপর ~৫০০ MB (Chromebook-এ গ্রহণ); গতি ও % ঠিক দেখায়?
+- [ ] iPhone-এ ৩০০ MB-এর বড় ফাইল গ্রহণ করতে গেলে পরিষ্কার error আসে
+- [ ] চলমান ট্রান্সফারে "বাতিল" (দুই পাশ থেকে); সংযোগ কাটলে "ব্যর্থ" + "আবার পাঠাও"
+- [ ] iPhone 11-এ বড় ফাইলে অ্যাপ ক্র্যাশ/রিলোড হয় কি না লক্ষ্য করো
+
+**Text / Clipboard / Notification**
+- [ ] দুই দিকে Text; "Clipboard থেকে Paste" iPhone-এ অনুমতি চায়; Copy কাজ করে
+- [ ] Notification চালু → অ্যাপ background-এ রেখে অন্য ডিভাইস থেকে ফাইল/টেক্সট পাঠাও (iPhone-এ Home Screen অ্যাপ হিসেবে)
+
+**PWA / Offline / UI**
+- [ ] iPhone: Add to Home Screen → আইকন/নাম "NOVA" ঠিক; Standalone; notch/home-bar-এ কিছু ঢাকা পড়ে না
+- [ ] Chromebook: Install → আলাদা উইন্ডোতে খোলে
+- [ ] বিমান-মোড/অফলাইনে অ্যাপ খোলে (প্রথমবার অনলাইনে খোলার পর)
+- [ ] `VERSION` বাড়িয়ে আপলোড → "নতুন সংস্করণ প্রস্তুত" বার → আপডেট করো
+- [ ] ভাষা বাংলা ↔ English, Dark ↔ Light
+- [ ] iPhone 11 ও Chromebook C204E-তে UI মসৃণ, ব্যাটারি অস্বাভাবিক খরচ হচ্ছে না (অ্যাপে ব্যাকগ্রাউন্ড লুপ বা heartbeat নেই)

@@ -734,7 +734,7 @@
     if (kind === 'conn' && !settings.notifyConn) return;
     if (kind === 'xfer' && !settings.notifyXfer) return;
     const body = t(key, vars);
-    const show = (reg) => reg ? reg.showNotification('NOVA CONNECT', { body, icon: './assets/icon-192.png', tag: 'nova-' + kind }) : new Notification('NOVA CONNECT', { body, icon: './assets/icon-192.png' });
+    const show = (reg) => reg ? reg.showNotification('NOVA CONNECT', { body, icon: './icon-192.png', tag: 'nova-' + kind }) : new Notification('NOVA CONNECT', { body, icon: './icon-192.png' });
     try { if (navigator.serviceWorker && navigator.serviceWorker.ready) navigator.serviceWorker.ready.then(show).catch(() => show()); else show(); } catch (_) {}
   }
   $('notifyBtn').onclick = async () => {
