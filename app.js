@@ -349,6 +349,10 @@
     try {
       const { error } = await sb.from('device_room_members').update({ status }).eq('id', m.id);
       if (error) throw error;
+      if (status !== 'approved') {
+        await sb.rpc('nova_revoke_peer', { p_room: room.id, p_device_id: m.device_id });
+        if (activePeerDeviceId === m.device_id) { closePeer(); xfer.detach(); activePeerDeviceId = null; activePeerSession = null; clearInterval(peerLeaseTimer); peerLeaseTimer = null; setState('waiting'); }
+      }
       await broadcast(lobbyCh, { t: 'decision', device_id: m.device_id, status });
       log('info', `Device ${status}: ${m.device_name}`); addHistory('conn', t('mem.' + status) + ': ' + m.device_name);
       await refreshMembers();
@@ -577,7 +581,7 @@
   }
 
   async function onCand(m) {
-    if (!m.c) return;
+    if (!m.c || m.sid !== sid) return;
     if (pc && m.sid === sid && pc.remoteDescription) await pc.addIceCandidate(m.c).catch((e) => log('warn', 'addIce: ' + e.message));
     else pendingCands.push({ sid: m.sid, c: m.c });
   }
@@ -672,7 +676,7 @@
       if (!room || manualStop || isLive()) return;
       try {
         if (!sigCh || sigCh.state !== 'joined') await startSignaling();
-        if (room.creator) await startOffer(); else { await sendHello(); armConnTimeout(); }
+        if (room.creator) await startOffer(); else { await claimActivePeer(); await sendHello(); armConnTimeout(); }
       } catch (e) { log('error', 'Reconnect failed: ' + explain(e)); scheduleReconnect('retry'); }
     }, delay);
   }
