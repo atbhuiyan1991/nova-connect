@@ -52,3 +52,15 @@
 - [ ] `VERSION` বাড়িয়ে আপলোড → "নতুন সংস্করণ প্রস্তুত" বার → আপডেট করো
 - [ ] ভাষা বাংলা ↔ English, Dark ↔ Light
 - [ ] iPhone 11 ও Chromebook C204E-তে UI মসৃণ, ব্যাটারি অস্বাভাবিক খরচ হচ্ছে না (অ্যাপে ব্যাকগ্রাউন্ড লুপ বা heartbeat নেই)
+
+## ৩. v2.2 Single Active Peer — এখনো বাস্তব Supabase-এ যাচাই বাকি
+
+- [ ] Supabase-এ `migration-v2.2-single-active-peer.sql` চালানো হয়েছে; verification query-তে table ও তিনটি RPC privilege true।
+- [ ] দুটি approved member থাকলে প্রথম ডিভাইস Connected করো; দ্বিতীয় ডিভাইস connect করলে প্রথমটির active session বন্ধ/অকার্যকর হয়।
+- [ ] প্রথম ডিভাইসের পুরোনো signaling session দিয়ে Offer/Answer/ICE পাঠানো হলে তা গ্রহণ করা হয় না।
+- [ ] দ্বিতীয় ডিভাইস Disconnect করলে lease release হয়; প্রথম ডিভাইস নতুন করে connect করতে পারে।
+- [ ] Creator কোনো member Remove/Reject করলে তার lease revoke হয়।
+- [ ] Member ও Creator উভয় দিক থেকে reconnect এবং page refresh/resume পরীক্ষা করো।
+- [ ] Realtime reconnect-এর পর পুরোনো channel/session কোনোভাবেই active peer হিসেবে কাজ করে না।
+
+**পরীক্ষার সীমা:** JavaScript syntax parse করা হয়েছে। এই মুহূর্তে আসল Supabase SQL, RLS/Realtime policy, concurrent device race, iPhone Safari বা ChromeOS-এ end-to-end পরীক্ষা চালানো হয়নি। v2.2-কে বাস্তবে নিরাপদ/সম্পূর্ণ বলা যাবে না যতক্ষণ না উপরের চেকলিস্ট পাস করে।
