@@ -176,7 +176,7 @@
   let lobbyCh = null, sigCh = null;
   let pendingJoin = null;
   let helloTimer = null, expiryTimer = null, peerLeaseTimer = null;
-  let activePeerSession = null, activePeerDeviceId = null;
+  let activePeerSession = null, activePeerDeviceId = null, peerLeaseLost = false;
   let peerSeen = false; // অন্য ডিভাইসের সাথে অন্তত একবার যোগাযোগ হয়েছে কি না (না হলে auto-reconnect নয়)
 
   const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // 31 অক্ষর, 0/O/1/I/L বাদ
@@ -191,7 +191,7 @@
   const prettyCode = (c) => c.slice(0, 4) + '-' + c.slice(4);
   const linkFor = (code) => `${location.origin}${location.pathname}?join=${code}`;
 
-  function saveSession() { if (room) store.set('session', { id: room.id, creator: room.creator, expiresAt: room.expiresAt }); }
+  function saveSession() { if (room) store.set('session', { id: room.id, creator: room.creator, expiresAt: room.expiresAt, peerSession: room.creator ? null : activePeerSession }); }
 
   async function createRoom() {
     if (!user) return setMsg('pairMsg', t('err.session'), true);
@@ -269,10 +269,12 @@
 
   async function onApproved() {
     clearInterval(helloTimer);
-    saveSession(); setMsg('pairMsg', t('join.approved'));
+    setMsg('pairMsg', t('join.approved'));
     renderMembers();
     peerSeen = true;
-    await claimActivePeer();
+    peerLeaseLost = false;
+    await claimActivePeer(true);
+    saveSession();
     await startSignaling(); setState('waiting');
     await sendHello(); armConnTimeout();
   }
@@ -296,10 +298,16 @@
         const st = await confirmApproval();
         if (st !== 'approved') { room = null; store.del('session'); setState(state); return setMsg('homeMsg', t('home.sessionGone'), true); }
         peerName = r.owner_device_name || '';
+        activePeerSession = s.peerSession || null;
+        if (!activePeerSession) throw new Error('peer_session_missing_repair_pairing');
+        const { data: renewed, error: renewError } = await sb.rpc('nova_renew_peer', { p_room: room.id, p_device_id: deviceId, p_session_id: activePeerSession });
+        if (renewError) throw renewError;
+        if (renewed !== true) throw new Error('peer_session_replaced');
+        startPeerLeaseRenewal();
       }
-      manualStop = false; attempt = 0; setMsg('homeMsg', '');
+      manualStop = false; attempt = 0; peerLeaseLost = false; setMsg('homeMsg', '');
       if (creator) { renderRoomBox(); await startSignaling(); await refreshMembers(); setState('waiting'); }
-      else { peerSeen = true; await claimActivePeer(); await startSignaling(); setState('waiting'); await sendHello(); armConnTimeout(); }
+      else { peerSeen = true; saveSession(); await startSignaling(); setState('waiting'); await sendHello(); armConnTimeout(); }
       log('info', 'Session resumed');
     } catch (e) { room = null; setMsg('homeMsg', explain(e), true); setState('idle'); }
   }
@@ -415,6 +423,10 @@
         const mem = members.find((x) => x.device_id === m.device_id);
         if (mem && mem.status === 'pending' && !onLobby.seen[m.device_id]) { onLobby.seen[m.device_id] = 1; toast(t('mem.request', { n: mem.device_name })); notify('conn', 'mem.request', { n: mem.device_name }); }
       });
+    } else if (!room.creator && m.t === 'peer_replaced' && m.device_id === deviceId) {
+      peerLeaseLost = true; clearInterval(peerLeaseTimer); peerLeaseTimer = null;
+      closePeer(); xfer.detach(); setState('waiting');
+      toast(I18N.lang === 'bn' ? 'অন্য ডিভাইস সংযুক্ত হয়েছে। এই ডিভাইসের সংযোগ বন্ধ করা হয়েছে।' : 'Another device connected. This device has been disconnected.');
     } else if (!room.creator && m.t === 'decision' && m.device_id === deviceId) {
       confirmApproval().then(async (st) => {
         if (st === 'approved' && state === 'pending') await onApproved();
@@ -511,21 +523,34 @@
     }, 1500);
   }
 
-  async function claimActivePeer() {
-    if (!room || room.creator) return;
-    activePeerSession = crypto.randomUUID();
-    const claim = async () => {
-      const { data, error } = await sb.rpc('nova_claim_peer', { p_room: room.id, p_device_id: deviceId, p_session_id: activePeerSession });
-      if (error) throw error;
-      if (data && data.error) throw new Error(data.error);
-      if (!data || data.ok !== true) throw new Error('peer_claim_failed');
-    };
-    await claim();
+  async function renewActivePeer() {
+    if (!room || room.creator || !activePeerSession) throw new Error('peer_session_missing');
+    const { data, error } = await sb.rpc('nova_renew_peer', { p_room: room.id, p_device_id: deviceId, p_session_id: activePeerSession });
+    if (error) throw error;
+    if (data !== true) throw new Error('peer_session_replaced');
+  }
+
+  function startPeerLeaseRenewal() {
     clearInterval(peerLeaseTimer);
     peerLeaseTimer = setInterval(() => {
-      if (!room || room.creator || !activePeerSession) return;
-      claim().catch((e) => { log('error', 'Peer lease renewal failed: ' + e.message); closePeer(); xfer.detach(); setState('failed'); });
+      if (!room || room.creator || !activePeerSession || peerLeaseLost) return;
+      renewActivePeer().catch((e) => {
+        peerLeaseLost = true; clearInterval(peerLeaseTimer); peerLeaseTimer = null;
+        log('warn', 'Peer lease lost: ' + e.message);
+        closePeer(); xfer.detach(); setState('waiting');
+      });
     }, 30000);
+  }
+
+  async function claimActivePeer(allowTakeover) {
+    if (!room || room.creator) return;
+    activePeerSession = crypto.randomUUID();
+    const { data, error } = await sb.rpc('nova_claim_peer', { p_room: room.id, p_device_id: deviceId, p_session_id: activePeerSession });
+    if (error) throw error;
+    if (data && data.error) throw new Error(data.error);
+    if (!data || data.ok !== true) throw new Error('peer_claim_failed');
+    peerLeaseLost = false;
+    startPeerLeaseRenewal();
   }
 
   function signalPayload(payload) {
@@ -597,8 +622,10 @@
         if (error) throw error;
         if (!lease || lease.device_id !== m.from_device_id || lease.session_id !== m.peer_session || new Date(lease.expires_at).getTime() <= Date.now()) return;
         if (activePeerDeviceId !== lease.device_id || activePeerSession !== lease.session_id) {
+          const replacedDeviceId = activePeerDeviceId;
           closePeer(); xfer.detach();
           activePeerDeviceId = lease.device_id; activePeerSession = lease.session_id;
+          if (replacedDeviceId && replacedDeviceId !== lease.device_id) await broadcast(lobbyCh, { t: 'peer_replaced', device_id: replacedDeviceId });
           peerBoot = null;
           clearInterval(peerLeaseTimer);
           peerLeaseTimer = setInterval(async () => {
@@ -656,7 +683,7 @@
     connTimer = setTimeout(() => { if (room && !isLive() && !manualStop) { log('warn', 'Connect timeout'); closePeer(); scheduleReconnect('timeout'); } }, 25000);
   }
   function onLost(reason) {
-    if (!room || manualStop) return;
+    if (!room || manualStop || peerLeaseLost) return;
     const wasLive = state === 'connected';
     log('warn', 'Connection lost: ' + reason);
     closePeer(); xfer.detach('connection_lost');
@@ -664,7 +691,7 @@
     scheduleReconnect(reason);
   }
   function scheduleReconnect(reason, immediate) {
-    if (!room || manualStop || rcTimer || isLive() || !peerSeen) return;
+    if (!room || manualStop || peerLeaseLost || rcTimer || isLive() || !peerSeen) return;
     if (!navigator.onLine) { setState('reconnecting', { attempt: attempt || 1, delay: 0 }); return; } // 'online' event এ আবার চেষ্টা হবে
     if (attempt >= MAX_ATTEMPTS) { setState('failed'); addHistory('error', t('hist.gaveUp')); return; }
     attempt++;
@@ -676,7 +703,7 @@
       if (!room || manualStop || isLive()) return;
       try {
         if (!sigCh || sigCh.state !== 'joined') await startSignaling();
-        if (room.creator) await startOffer(); else { await claimActivePeer(); await sendHello(); armConnTimeout(); }
+        if (room.creator) await startOffer(); else { await renewActivePeer(); await sendHello(); armConnTimeout(); }
       } catch (e) { log('error', 'Reconnect failed: ' + explain(e)); scheduleReconnect('retry'); }
     }, delay);
   }
@@ -707,7 +734,7 @@
     }
     closePeer(); xfer.detach();
     for (const ch of [sigCh, lobbyCh]) if (ch) { try { await sb.removeChannel(ch); } catch (_) {} }
-    sigCh = lobbyCh = null; room = null; members = []; peerName = ''; peerBoot = null; peerSeen = false; activePeerSession = null; activePeerDeviceId = null; onLobby.seen = {};
+    sigCh = lobbyCh = null; room = null; members = []; peerName = ''; peerBoot = null; peerSeen = false; activePeerSession = null; activePeerDeviceId = null; peerLeaseLost = false; onLobby.seen = {};
     $('roomBox').classList.add('hidden'); renderMembers();
   }
   async function disconnect() {
