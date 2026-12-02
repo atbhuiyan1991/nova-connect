@@ -78,7 +78,7 @@ $$;
 create or replace function public.nova_renew_peer(
   p_room uuid, p_device_id text, p_session_id text
 ) returns boolean
-language plpgsql security definer set search_path = public as $
+language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is null then raise exception 'not_authenticated'; end if;
   update public.nova_active_peers
@@ -92,12 +92,12 @@ begin
      );
   return found;
 end;
-$;
+$$;
 
 create or replace function public.nova_revoke_peer(
   p_room uuid, p_device_id text
 ) returns boolean
-language plpgsql security definer set search_path = public as $
+language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is null then raise exception 'not_authenticated'; end if;
   if not exists (select 1 from public.device_rooms r
@@ -108,7 +108,7 @@ begin
    where room_id = p_room and device_id = p_device_id;
   return found;
 end;
-$;
+$$;
 
 create or replace function public.nova_topic_allowed(p_topic text)
 returns boolean language plpgsql stable security definer set search_path = public as $$
