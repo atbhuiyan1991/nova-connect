@@ -275,7 +275,7 @@
     renderMembers();
     peerSeen = true;
     peerLeaseLost = false;
-    await claimActivePeer(true);
+    await claimActivePeer();
     saveSession();
     await startSignaling(); setState('waiting');
     await sendHello(); armConnTimeout();
@@ -553,7 +553,7 @@
     }, 30000);
   }
 
-  async function claimActivePeer(allowTakeover) {
+  async function claimActivePeer() {
     if (!room || room.creator) return;
     activePeerSession = crypto.randomUUID();
     const { data, error } = await sb.rpc('nova_claim_peer', { p_room: room.id, p_device_id: deviceId, p_session_id: activePeerSession });
