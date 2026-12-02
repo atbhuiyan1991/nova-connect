@@ -55,7 +55,7 @@
 
 ## ৩. v2.2 Single Active Peer — এখনো বাস্তব Supabase-এ যাচাই বাকি
 
-- [ ] Supabase-এ `migration-v2.2-single-active-peer.sql` চালানো হয়েছে; verification query-তে table ও চারটি RPC privilege true।
+- [ ] Supabase-এ `migration-v2.2-single-active-peer.sql` চালানো হয়েছে; verification query-তে table ও পাঁচটি RPC privilege true।
 - [ ] দুটি approved member থাকলে প্রথম ডিভাইস Connected করো; দ্বিতীয় ডিভাইস connect করলে প্রথমটির active session বন্ধ/অকার্যকর হয়।
 - [ ] প্রথম ডিভাইসের পুরোনো signaling session দিয়ে Offer/Answer/ICE পাঠানো হলে তা গ্রহণ করা হয় না।
 - [ ] দ্বিতীয় ডিভাইস Disconnect করলে lease release হয়; প্রথম ডিভাইস নতুন করে connect করতে পারে।
