@@ -1,4 +1,4 @@
-# NOVA CONNECT v2.0 — সেটআপ গাইড (বাংলা)
+# NOVA CONNECT v2.2 — সেটআপ গাইড (বাংলা)
 
 iPhone ও Chromebook-এর মধ্যে নিজস্ব Device Bridge: Pairing, সরাসরি ফাইল ও Text পাঠানো, Auto-reconnect, PWA।
 ফাইল **কখনো ক্লাউডে যায় না**; WebRTC DataChannel দিয়ে ডিভাইস থেকে ডিভাইসে যায়।
@@ -48,7 +48,7 @@ tests/           transfer.test.js  static-check.js  e2e.mjs
 3. সফল হলে প্রতি authenticated account-এ rolling 15 মিনিটে সর্বোচ্চ 10টি pairing চেষ্টা হবে।
 4. একই room-এ আগে নিবন্ধিত device ID অন্য account দিয়ে দখল বা পুনরায় assign করা যাবে না।
 
-**গুরুত্বপূর্ণ:** এই migration এখনো Supabase-এ চালানো হয়নি। আগে SQL পড়ে সঠিক NOVA CONNECT project নিশ্চিত করো। এটি account-level rate limit; IP-level protection নয়। TURN, active Realtime session revocation এবং signaling sender/session binding পরবর্তী ধাপ।
+**গুরুত্বপূর্ণ:** এই migration এখনো Supabase-এ চালানো হয়নি। আগে SQL পড়ে সঠিক NOVA CONNECT project নিশ্চিত করো। এটি account-level rate limit; IP-level protection নয়। v2.2-তে active peer lease, session-bound signaling checks এবং Remove/Reject revocation যোগ হয়েছে; এগুলো কার্যকর করতে A3 migration চালাতে হবে। TURN এখনো আলাদা কাজ।
 
 ## A3. Security Upgrade v2.2 — Single Active Peer
 
@@ -101,7 +101,7 @@ select
 - ফাইল পাঠানোর আগে রিসিভারের "গ্রহণ" বাধ্যতামূলক; ফাইলের নাম sanitize করা; পাওয়া text কখনো HTML হিসেবে বসে না।
 - Supabase-এ শুধু login, pairing metadata ও সাময়িক signaling বার্তা। ফাইল/text ক্লাউডে যায় না। মেয়াদোত্তীর্ণ room ১ ঘণ্টা পর পরিষ্কার হয় (অ্যাপ খুললে `nova_cleanup_expired()` চলে)।
 - `config.js`-এ শুধু publishable key। `service_role` কোথাও নেই।
-- **সীমা:** Realtime channel-এর অনুমতি যোগ দেওয়ার সময় যাচাই হয়। Remove করা ডিভাইস নতুন করে ঢুকতে পারে না, কিন্তু তার আগে থেকে খোলা channel reconnect না হওয়া পর্যন্ত থাকতে পারে। সন্দেহ হলে "Session বন্ধ" করে নতুন session নাও।
+- **সীমা:** Realtime channel-এর join permission যোগ দেওয়ার সময় যাচাই হয়; আগে থেকে খোলা channel কিছু সময় থাকতে পারে। v2.2 অ্যাপ প্রতিটি signaling message-এর active lease/session যাচাই করে এবং Remove/Reject-এ lease revoke করে। তবুও approved account-এর device ID-ভিত্তিক পরিচয় cryptographic device signature নয়।
 - **সীমা:** কোড অনুমান ঠেকাতে সার্ভার-সাইড rate limit নেই (কোড ছোট-মেয়াদি + Approve দিয়ে ঝুঁকি কমানো হয়েছে)।
 
 ## TURN (ভিন্ন নেটওয়ার্ক/মোবাইল ডেটা) — এখনো চালু নয়
