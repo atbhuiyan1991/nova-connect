@@ -39,6 +39,17 @@ tests/           transfer.test.js  static-check.js  e2e.mjs
 | PWA/Offline ভাঙা | আইকন `./assets/icon.svg` ছিল কিন্তু ফাইল রুটে ছিল → Service Worker install ব্যর্থ | পথ ঠিক + PNG আইকন |
 | ফাইল ধীর/RAM-ভর্তি | প্রতি 8KB chunk JSON-এ সংখ্যার তালিকা হয়ে যেত (~৫ গুণ বড়), পুরো ফাইল RAM-এ | binary chunk + flow control |
 
+## A2. Security Upgrade v2.1 — Pairing hardening
+
+এই আপডেটটি মূল v2 migration-এর পরে অতিরিক্তভাবে প্রয়োগ করতে হবে।
+
+1. Supabase Dashboard → SQL Editor → New query খোলো।
+2. Repository-র `migration-v2.1-security.sql` ফাইলের সম্পূর্ণ SQL paste করে Run করো।
+3. সফল হলে প্রতি authenticated account-এ rolling 15 মিনিটে সর্বোচ্চ 10টি pairing চেষ্টা হবে।
+4. একই room-এ আগে নিবন্ধিত device ID অন্য account দিয়ে দখল বা পুনরায় assign করা যাবে না।
+
+**গুরুত্বপূর্ণ:** এই migration এখনো Supabase-এ চালানো হয়নি। আগে SQL পড়ে সঠিক NOVA CONNECT project নিশ্চিত করো। এটি account-level rate limit; IP-level protection নয়। TURN, active Realtime session revocation এবং signaling sender/session binding পরবর্তী ধাপ।
+
 ## B. GitHub Pages
 1. ZIP-এর ভেতরের **সব ফাইল ও ফোল্ডার** (`assets`, `js`, `supabase`, `tests` সহ) repository-র root-এ upload করো।
 2. Settings → Pages → Deploy from a branch → `main` / `(root)` → Save।
