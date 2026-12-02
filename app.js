@@ -68,6 +68,8 @@
     if (/room_not_found/.test(m)) return t('err.roomNotFound');
     if (/pair_rate_limited/.test(m)) return I18N.lang === 'bn' ? 'অনেকবার pairing চেষ্টা হয়েছে। ১৫ মিনিট অপেক্ষা করে আবার চেষ্টা করো।' : 'Too many pairing attempts. Wait 15 minutes and try again.';
     if (/device_identity_conflict/.test(m)) return I18N.lang === 'bn' ? 'এই ডিভাইস আইডি অন্য অ্যাকাউন্টে যুক্ত। নতুন pairing করার আগে সহায়তা নাও।' : 'This device ID is already bound to another account. Contact support before pairing again.';
+    if (/peer_session_replaced/.test(m)) return I18N.lang === 'bn' ? 'অন্য ডিভাইস এখন সক্রিয়। এই ডিভাইসের পুরোনো সংযোগ আর ব্যবহার করা যাবে না।' : 'Another device is active. This device’s previous session is no longer valid.';
+    if (/peer_session_missing_repair_pairing/.test(m)) return I18N.lang === 'bn' ? 'পুরোনো session-এর নিরাপদ পরিচয় পাওয়া যায়নি। নতুন pairing করো।' : 'The previous session identity is unavailable. Pair this device again.';
     if (/not_authenticated/.test(m)) return t('err.session');
     if (code === '42501' || /row-level security|permission denied/i.test(m)) return t('err.rls');
     if (code === '42P01' || code === 'PGRST205' || code === 'PGRST204' || code === 'PGRST202' || /does not exist|schema cache|could not find/i.test(m)) return t('err.migration');
@@ -533,10 +535,10 @@
       saveSession();
       return;
     }
-    if (lease.device_id !== deviceId || lease.session_id !== activePeerSession) throw new Error('peer_session_replaced');
+    if (lease.device_id !== deviceId || lease.session_id !== activePeerSession) { peerLeaseLost = true; clearInterval(peerLeaseTimer); peerLeaseTimer = null; throw new Error('peer_session_replaced'); }
     const { data, error } = await sb.rpc('nova_renew_peer', { p_room: room.id, p_device_id: deviceId, p_session_id: activePeerSession });
     if (error) throw error;
-    if (data !== true) throw new Error('peer_session_replaced');
+    if (data !== true) { peerLeaseLost = true; clearInterval(peerLeaseTimer); peerLeaseTimer = null; throw new Error('peer_session_replaced'); }
   }
 
   function startPeerLeaseRenewal() {
