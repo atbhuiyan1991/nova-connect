@@ -525,6 +525,15 @@
 
   async function renewActivePeer() {
     if (!room || room.creator || !activePeerSession) throw new Error('peer_session_missing');
+    const { data: lease, error: readError } = await sb.from('nova_active_peers')
+      .select('device_id, session_id, expires_at').eq('room_id', room.id).maybeSingle();
+    if (readError) throw readError;
+    if (!lease || new Date(lease.expires_at).getTime() <= Date.now()) {
+      await claimActivePeer(true); // মেয়াদ শেষ হলে একই ডিভাইস নতুন lease নিতে পারে
+      saveSession();
+      return;
+    }
+    if (lease.device_id !== deviceId || lease.session_id !== activePeerSession) throw new Error('peer_session_replaced');
     const { data, error } = await sb.rpc('nova_renew_peer', { p_room: room.id, p_device_id: deviceId, p_session_id: activePeerSession });
     if (error) throw error;
     if (data !== true) throw new Error('peer_session_replaced');
