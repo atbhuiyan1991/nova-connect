@@ -671,7 +671,7 @@
       }
     } else {
       if (!activePeerSession || m.from_device_id !== room.ownerDeviceId || m.to_device_id !== deviceId || m.peer_session !== activePeerSession) return;
-      if (m.t !== 'closed') {
+      if (m.t !== 'closed' && m.t !== 'bye') {
         const { data: lease, error } = await sb.from('nova_active_peers').select('device_id, session_id, expires_at').eq('room_id', room.id).maybeSingle();
         if (error) throw error;
         if (!lease || lease.device_id !== deviceId || lease.session_id !== activePeerSession || new Date(lease.expires_at).getTime() <= Date.now()) return;
