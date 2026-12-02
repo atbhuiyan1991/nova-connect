@@ -57,7 +57,7 @@ tests/           transfer.test.js  static-check.js  e2e.mjs
 1. Supabase Dashboard → SQL Editor → New query খোলো।
 2. Repository-র `migration-v2.2-single-active-peer.sql` ফাইলের সম্পূর্ণ SQL paste করে Run করো।
 3. সফল হলে একই room-এ এক সময়ে একটি approved member-এর active signaling lease থাকবে। অন্য approved device নতুন lease নিলে আগের session-এর signaling বার্তা অ্যাপ প্রত্যাখ্যান করবে।
-4. Remove/Reject/Disconnect-এ lease revoke/release হবে; স্বাভাবিক reconnect-এ একই session নবায়ন হবে, মেয়াদ শেষ হলে নতুন lease নেওয়া যাবে; অন্য ডিভাইসের সক্রিয় lease দখল করে reconnect করা যাবে না।
+4. Remove/Reject/Disconnect-এ lease revoke/release হবে; স্বাভাবিক reconnect-এ একই session নবায়ন হবে, মেয়াদ শেষ হলে নতুন lease নেওয়া যাবে; অন্য ডিভাইসের সক্রিয় lease দখল করে reconnect করা যাবে না; lease মেয়াদ শেষ হলে atomic reclaim হবে।
 5. যাচাইয়ের জন্য SQL Editor-এ চালাও:
 
 ```sql
@@ -66,7 +66,8 @@ select
   has_function_privilege('authenticated','public.nova_claim_peer(uuid,text,text)','EXECUTE') as claim_granted,
   has_function_privilege('authenticated','public.nova_release_peer(uuid,text,text)','EXECUTE') as release_granted,
   has_function_privilege('authenticated','public.nova_revoke_peer(uuid,text)','EXECUTE') as revoke_granted,
-  has_function_privilege('authenticated','public.nova_renew_peer(uuid,text,text)','EXECUTE') as renew_granted;
+  has_function_privilege('authenticated','public.nova_renew_peer(uuid,text,text)','EXECUTE') as renew_granted,
+  has_function_privilege('authenticated','public.nova_reclaim_peer(uuid,text,text)','EXECUTE') as reclaim_granted;
 ```
 
 **গুরুত্বপূর্ণ:** এই migration GitHub-এ তৈরি হয়েছে; Supabase-এ এখনো চালানো হয়নি। এটি database-backed active session lease এবং message-level session checks যোগ করে। এটি hardware-backed বা cryptographic device identity নয়—একই authenticated account-এর অনুমোদিত ডিভাইস-তালিকাই বিশ্বাসের ভিত্তি। আসল Supabase ও iPhone/Chromebook-এ পরীক্ষা না হওয়া পর্যন্ত production security হিসেবে ধরে নিও না।
