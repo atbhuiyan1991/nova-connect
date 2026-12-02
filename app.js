@@ -66,6 +66,8 @@
     const code = (e && e.code) || ''; const m = (e && e.message) || String(e);
     log('error', `${code ? '[' + code + '] ' : ''}${m}`);
     if (/room_not_found/.test(m)) return t('err.roomNotFound');
+    if (/pair_rate_limited/.test(m)) return I18N.lang === 'bn' ? 'অনেকবার pairing চেষ্টা হয়েছে। ১৫ মিনিট অপেক্ষা করে আবার চেষ্টা করো।' : 'Too many pairing attempts. Wait 15 minutes and try again.';
+    if (/device_identity_conflict/.test(m)) return I18N.lang === 'bn' ? 'এই ডিভাইস আইডি অন্য অ্যাকাউন্টে যুক্ত। নতুন pairing করার আগে সহায়তা নাও।' : 'This device ID is already bound to another account. Contact support before pairing again.';
     if (/not_authenticated/.test(m)) return t('err.session');
     if (code === '42501' || /row-level security|permission denied/i.test(m)) return t('err.rls');
     if (code === '42P01' || code === 'PGRST205' || code === 'PGRST204' || code === 'PGRST202' || /does not exist|schema cache|could not find/i.test(m)) return t('err.migration');
@@ -242,6 +244,7 @@
       await leaveSession(true);
       const { data, error } = await sb.rpc('join_room', { p_code: code, p_device_id: deviceId, p_device_name: deviceName });
       if (error) throw error;
+      if (data && data.error) throw new Error(data.error);
       room = { id: data.room_id, code: null, creator: false, expiresAt: data.expires_at, joinExpiresAt: null, creatorName: data.owner_device_name };
       peerName = data.owner_device_name || '';
       manualStop = false; attempt = 0;
