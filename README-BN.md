@@ -1,10 +1,17 @@
-# NOVA CONNECT v2.2 — সেটআপ গাইড (বাংলা)
+# NOVA CONNECT v2.3.0 — সেটআপ গাইড (বাংলা)
 
 iPhone ও Chromebook-এর মধ্যে নিজস্ব Device Bridge: Pairing, সরাসরি ফাইল ও Text পাঠানো, Auto-reconnect, PWA।
 ফাইল **কখনো ক্লাউডে যায় না**; WebRTC DataChannel দিয়ে ডিভাইস থেকে ডিভাইসে যায়।
 
 > ⚠️ এই সংস্করণ আমার পরিবেশে সিমুলেশন ও ব্রাউজার-টেস্টে পরীক্ষা হয়েছে, কিন্তু **তোমার আসল iPhone/Chromebook ও আসল Supabase-এ এখনো পরীক্ষা হয়নি**।
 > কী পরীক্ষা হয়েছে আর কী হয়নি তা `TESTING-BN.md`-তে আলাদা করে লেখা আছে। প্রথমে ছোট ফাইল দিয়ে পরীক্ষা করো।
+
+
+## v2.3.0 Diagnostics update
+- Activity → Debug log-এ Pairing, Supabase Auth, Realtime, WebRTC DataChannel এবং File Transfer-এর ধাপ দেখা যাবে।
+- Debug log একই browser tab-এর reload-এর পরও `sessionStorage` থেকে পুনরুদ্ধার হবে; সর্বোচ্চ সাম্প্রতিক ২০০টি entry রাখা হয়।
+- JavaScript-এর uncaught error ও unhandled Promise rejection log হবে; Bearer/JWT ধরনের token pattern redact করা হয়।
+- এই আপডেটটি diagnostics উন্নত করে; এটি নিজে Supabase migration চালায় না এবং TURN relay যোগ করে না। ভিন্ন নেটওয়ার্কে STUN-only সংযোগ ব্যর্থ হতে পারে।
 
 ## Repository-র বর্তমান ফাইল কাঠামো
 এই commit-এ JavaScript ও icon ফাইলগুলো repository root-এ আছে; `js/`, `assets/`, `tests/` বা `supabase/functions/` ফোল্ডার ধরে নিও না।
