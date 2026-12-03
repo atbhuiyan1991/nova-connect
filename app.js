@@ -9,7 +9,7 @@
   const cfg = window.NOVA_CONFIG || {};
   const I18N = window.NovaI18n;
   const t = (k, v) => I18N.t(k, v);
-  const VERSION = 'v2.2';
+  const VERSION = 'v2.3.0';
 
   // ------------------------------------------------------------------ storage
   const store = {
@@ -33,11 +33,15 @@
   // ------------------------------------------------------------------ log / history / toast
   const logs = [];
   function log(level, msg) {
-    const line = `${new Date().toTimeString().slice(0, 8)} ${level.toUpperCase().padEnd(5)} ${msg}`;
+    const line = `${new Date().toTimeString().slice(0, 8)} ${level.toUpperCase().padEnd(5)} ${String(msg).replace(/(Bearer\\s+)[^\\s]+/gi, '$1[redacted]').replace(/(sb_secret_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]{20,})/g, '[redacted]')}`;
     logs.push(line); if (logs.length > 200) logs.shift();
-    (level === 'error' ? console.error : console.log)('[nova]', msg);
+    try { sessionStorage.setItem('nova.debugLog', logs.join('\n')); } catch (_) {}
+    (level === 'error' ? console.error : console.log)('[nova]', line);
     const box = $('logBox'); if (box && !box.closest('.hidden')) box.textContent = logs.join('\n');
   }
+  try { const prior = sessionStorage.getItem('nova.debugLog'); if (prior) logs.push(...prior.split('\n').slice(-150)); } catch (_) {}
+  window.addEventListener('error', (e) => log('error', `Window error: ${e.message || 'unknown'} (${e.filename || 'script'}:${e.lineno || 0}:${e.colno || 0})`));
+  window.addEventListener('unhandledrejection', (e) => { const r = e.reason; log('error', 'Unhandled promise rejection: ' + ((r && r.message) || String(r || 'unknown'))); });
   let historyItems = store.get('history', []);
   function addHistory(type, text) {
     historyItems.unshift({ type, text, at: Date.now() });
@@ -199,6 +203,7 @@
     if (!user) return setMsg('pairMsg', t('err.session'), true);
     $('createRoomBtn').disabled = true; setMsg('pairMsg', '…');
     try {
+      log('info', 'Pairing: create room requested');
       await leaveSession(true);
       let row = null;
       for (let i = 0; i < 5 && !row; i++) {
@@ -212,8 +217,10 @@
       room = { id: row.id, code: row.room_code, creator: true, ownerDeviceId: deviceId, expiresAt: row.expires_at, joinExpiresAt: row.join_expires_at };
       manualStop = false; attempt = 0; saveSession();
       renderRoomBox(); setMsg('pairMsg', t('pair.created'));
-      log('info', 'Room created');
-      await startSignaling(); await refreshMembers();
+      log('info', 'Room created; opening Realtime channels');
+      await startSignaling();
+      log('info', 'Pairing: lobby and signaling channels ready');
+      await refreshMembers();
       setState('waiting');
     } catch (e) { room = null; setMsg('pairMsg', explain(e), true); setState('idle'); }
     finally { $('createRoomBtn').disabled = false; }
@@ -244,7 +251,9 @@
     if (code.length !== 8) return setMsg('pairMsg', t('join.badCode'), true);
     $('joinBtn').disabled = true; setMsg('pairMsg', '…');
     try {
+      log('info', 'Pairing: join requested');
       await leaveSession(true);
+      log('info', 'Pairing: calling join_room');
       const { data, error } = await sb.rpc('join_room', { p_code: code, p_device_id: deviceId, p_device_name: deviceName });
       if (error) throw error;
       if (data && data.error) throw new Error(data.error);
@@ -253,7 +262,7 @@
       room = { id: data.room_id, code: null, creator: false, ownerDeviceId: roomMeta.owner_device_id, expiresAt: data.expires_at, joinExpiresAt: null, creatorName: data.owner_device_name };
       peerName = data.owner_device_name || '';
       manualStop = false; attempt = 0;
-      log('info', 'Join status: ' + data.status);
+      log('info', 'Pairing: join_room returned ' + data.status);
       $('joinCodeInput').value = '';
       if (data.status === 'approved') await onApproved();
       else await waitForApproval();
@@ -275,8 +284,10 @@
     renderMembers();
     peerSeen = true;
     peerLeaseLost = false;
+    log('info', 'Pairing: claiming active peer session');
     await claimActivePeer();
     saveSession();
+    log('info', 'Pairing: opening signaling channels');
     await startSignaling(); setState('waiting');
     await sendHello(); armConnTimeout();
   }
@@ -385,6 +396,7 @@
     const { data: { session } } = await sb.auth.getSession();
     if (!session) throw new Error('not_authenticated');
     sb.realtime.setAuth(session.access_token);
+    log('info', `Realtime ${kind}: subscribing`);
     const ch = sb.channel(`nova:${room.id}:${kind}`, { config: { private: true, broadcast: { self: false, ack: false } } });
     ch.on('broadcast', { event: 'm' }, ({ payload }) => { try { Promise.resolve(onMsg(payload || {})).catch((e) => log('error', 'handler: ' + e.message)); } catch (e) { log('error', 'handler: ' + e.message); } });
     await new Promise((resolve, reject) => {
@@ -473,6 +485,7 @@
   }
 
   function newPeer(conf) {
+    log('info', 'WebRTC: creating peer connection');
     const mine = new RTCPeerConnection(conf); pc = mine;
     mine.onicecandidate = (e) => {
       if (!e.candidate || mine !== pc) return;
@@ -494,6 +507,7 @@
 
   function bindDC(ch, owner) {
     dc = ch; ch.binaryType = 'arraybuffer';
+    log('info', 'DataChannel state: ' + ch.readyState);
     xfer.attach(ch);
     ch.onopen = () => {
       if (owner !== pc) return;
@@ -588,6 +602,7 @@
     closePeer(); xfer.detach();
     sid = crypto.randomUUID(); lastOfferAt = Date.now();
     setState('connecting');
+    log('info', 'WebRTC: creating offer');
     const conf = await rtcConfig();
     const mine = newPeer(conf);
     bindDC(mine.createDataChannel('nova', { ordered: true }), mine);
@@ -599,7 +614,8 @@
   }
 
   async function onOffer(m) {
-    if (!m.sdp || !m.sid) return;
+    if (!m.sdp || !m.sid) { log('warn', 'WebRTC: ignored malformed offer'); return; }
+    log('info', 'WebRTC: offer received');
     if (pc && sid === m.sid) return; // duplicate
     closePeer(); xfer.detach(); peerSeen = true; sid = m.sid;
     if (m.name) peerName = String(m.name).slice(0, 40);
@@ -616,6 +632,7 @@
   async function onAnswer(m) {
     if (!pc || m.sid !== sid || pc.signalingState !== 'have-local-offer') return;
     if (m.name) peerName = String(m.name).slice(0, 40);
+    log('info', 'WebRTC: answer received');
     await pc.setRemoteDescription({ type: 'answer', sdp: m.sdp });
     for (const c of pendingCands.filter((x) => x.sid === sid)) await pc.addIceCandidate(c.c).catch((e) => log('warn', 'addIce: ' + e.message));
     pendingCands = [];
@@ -844,8 +861,10 @@
   });
 
   function sendFileList(list) {
-    if (!isLive()) { setMsg('transferMsg', t('xfer.notConnected'), true); return; }
-    setMsg('transferMsg', ''); xfer.sendFiles([...list]);
+    if (!isLive()) { log('warn', 'File transfer blocked: DataChannel is not open'); setMsg('transferMsg', t('xfer.notConnected'), true); return; }
+    const files = [...list];
+    log('info', `File transfer: queued ${files.length} file(s), ${files.reduce((n, f) => n + f.size, 0)} bytes`);
+    setMsg('transferMsg', ''); xfer.sendFiles(files);
   }
   $('fileInput').onchange = (e) => { sendFileList(e.target.files); e.target.value = ''; };
   const dz = $('dropZone');
@@ -884,8 +903,8 @@
   $('signInBtn').onclick = () => auth('in'); $('signUpBtn').onclick = () => auth('up');
   $('password').addEventListener('keydown', (e) => { if (e.key === 'Enter') auth('in'); });
   $('signOutBtn').onclick = async () => { await leaveSession(); store.del('session'); await sb.auth.signOut(); };
-  $('createRoomBtn').onclick = createRoom;
-  $('joinBtn').onclick = () => joinRoom($('joinCodeInput').value);
+  $('createRoomBtn').onclick = () => { log('info', 'UI: create pairing button clicked'); createRoom(); };
+  $('joinBtn').onclick = () => { log('info', 'UI: join pairing button clicked'); joinRoom($('joinCodeInput').value); };
   $('joinCodeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom($('joinCodeInput').value); });
   $('closeRoomBtn').onclick = closeRoom;
   $('disconnectBtn').onclick = disconnect;
@@ -939,17 +958,20 @@
     $('deviceNameInput').value = deviceName; $('versionText').textContent = 'NOVA CONNECT ' + VERSION;
     applyTheme(); applyLang(); initSW();
     log('info', `NOVA CONNECT ${VERSION} — ${deviceName}`);
+    log('info', `Environment: ${location.protocol}//${location.host}; online=${navigator.onLine}; WebRTC=${typeof RTCPeerConnection === 'function'}`);
 
     if (!configured || !window.supabase) {
       setMsg('authMsg', !window.supabase ? t('err.sdk') : t('err.config'), true);
       $('signInBtn').disabled = $('signUpBtn').disabled = true; hideSplash(); return;
     }
+    log('info', 'Supabase SDK loaded; creating client');
     sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }, realtime: { params: { eventsPerSecond: 20 } } });
     sb.auth.onAuthStateChange((_ev, session) => { // এখানে await/DB call নয় (deadlock এড়াতে)
       user = session ? session.user : null;
+      log('info', 'Auth state: ' + (_ev || 'unknown') + (user ? ' (signed in)' : ' (signed out)'));
       setTimeout(() => { if (user) showApp(); else { leaveSession(true); showAuth(); } }, 0);
     });
-    try { const { data: { session } } = await sb.auth.getSession(); if (session) { user = session.user; showApp(); } else showAuth(); }
+    try { const { data: { session } } = await sb.auth.getSession(); log('info', 'Auth session check: ' + (session ? 'session found' : 'no session')); if (session) { user = session.user; showApp(); } else showAuth(); }
     catch (e) { setMsg('authMsg', explain(e), true); showAuth(); }
     hideSplash();
   }
