@@ -1,5 +1,7 @@
 # NOVA CONNECT — টেস্ট রিপোর্ট ও চেকলিস্ট
 
+> **Repository audit note (2026-12-03):** এই branch-এ `tests/` directory বা উল্লিখিত test scripts নেই। তাই নিচের ১৫/১৫, সব পাস এবং ২২/২২ ফলাফল বর্তমান repository থেকে পুনরায় চালানো/যাচাই করা যায়নি। এগুলোকে এই commit-এর verified test result হিসেবে ধরা যাবে না।
+
 ## ১. আমার পরিবেশে কী পরীক্ষা হয়েছে
 | ধরন | কী | ফল |
 |---|---|---|
@@ -64,3 +66,26 @@
 - [ ] Realtime reconnect-এর পর পুরোনো channel/session কোনোভাবেই active peer হিসেবে কাজ করে না।
 
 **পরীক্ষার সীমা:** JavaScript syntax parse করা হয়েছে। এই মুহূর্তে আসল Supabase SQL, RLS/Realtime policy, concurrent device race, iPhone Safari বা ChromeOS-এ end-to-end পরীক্ষা চালানো হয়নি। v2.2-কে বাস্তবে নিরাপদ/সম্পূর্ণ বলা যাবে না যতক্ষণ না উপরের চেকলিস্ট পাস করে।
+
+
+## ৪. v2.3 Active Peer Claim Guard — বাস্তব Supabase-এ যাচাই বাকি
+
+- [ ] `migration-v2.3-peer-claim-guard.sql` চালানো হয়েছে।
+- [ ] একটি approved device active lease নেওয়ার পর অন্য approved device claim করলে `peer_already_active` error পায়।
+- [ ] আগের device lease release করলে বা lease ৯০ সেকেন্ড মেয়াদোত্তীর্ণ হলে দ্বিতীয় device claim করতে পারে।
+- [ ] একই device reconnect/reclaim করলে স্বাভাবিক আচরণ বজায় থাকে।
+- [ ] দুই ডিভাইসে একসঙ্গে claim করার race test করা হয়েছে; একটিমাত্র active lease থাকে।
+- [ ] Creator-এর Remove/Reject এখনও active lease revoke করে।
+
+**Audit finding:** v2.2-এর `nova_claim_peer()` conflict হলে বিদ্যমান lease নিঃশর্তে overwrite করত। v2.3-এ conflict update কেবল lease মেয়াদোত্তীর্ণ হলে অথবা একই device হলে হয়। এটি SQL code review-এ পাওয়া সমস্যা; migration চালানো বা runtime test করা হয়নি।
+
+## v2.3.0 Diagnostics verification
+- [ ] অ্যাপ খুললে version `v2.3.0` দেখা যায়।
+- [ ] Activity → Debug log-এ `Environment`, Auth session এবং UI button click event দেখা যায়।
+- [ ] Pairing শুরু করলে `Pairing: create room requested` / `Pairing: join requested` এবং পরের Supabase/Realtime ধাপ দেখা যায়।
+- [ ] Pairing ব্যর্থ হলে `ERROR` বা `CHANNEL_ERROR`-এর কারণ log হয়।
+- [ ] DataChannel open হলে `DataChannel open` এবং transfer শুরু হলে `File transfer` / `Transfer control` event দেখা যায়।
+- [ ] Reload-এর পর একই tab-এ আগের debug log থাকে।
+- [ ] iPhone Safari ↔ Chromebook Chrome-এ ছোট ফাইল দুই দিকেই পাঠিয়ে যাচাই করতে হবে।
+
+**পরীক্ষার সীমা:** এই commit-এর পর GitHub Pages-এ deploy ও code-level checks করা গেলেও, আসল Supabase project, iPhone এবং Chromebook-এ live pairing/file transfer যাচাই না হওয়া পর্যন্ত সম্পূর্ণ সফল বলা যাবে না।

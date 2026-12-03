@@ -5,7 +5,7 @@
  * - নতুন version "waiting" থাকে; ব্যবহারকারী "আপডেট করো" চাপলে activate হয়
  * Version বদলালে (CACHE নাম) পুরোনো cache মুছে যায়।
  */
-const VERSION = "2.2.0";
+const VERSION = "2.3.0";
 const CACHE = "nova-connect-v" + VERSION;
 const CDN = [
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js",

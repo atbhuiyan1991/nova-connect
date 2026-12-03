@@ -1,4 +1,4 @@
-# NOVA CONNECT v2.2 — সেটআপ গাইড (বাংলা)
+# NOVA CONNECT v2.3.0 — সেটআপ গাইড (বাংলা)
 
 iPhone ও Chromebook-এর মধ্যে নিজস্ব Device Bridge: Pairing, সরাসরি ফাইল ও Text পাঠানো, Auto-reconnect, PWA।
 ফাইল **কখনো ক্লাউডে যায় না**; WebRTC DataChannel দিয়ে ডিভাইস থেকে ডিভাইসে যায়।
@@ -6,16 +6,37 @@ iPhone ও Chromebook-এর মধ্যে নিজস্ব Device Bridge: P
 > ⚠️ এই সংস্করণ আমার পরিবেশে সিমুলেশন ও ব্রাউজার-টেস্টে পরীক্ষা হয়েছে, কিন্তু **তোমার আসল iPhone/Chromebook ও আসল Supabase-এ এখনো পরীক্ষা হয়নি**।
 > কী পরীক্ষা হয়েছে আর কী হয়নি তা `TESTING-BN.md`-তে আলাদা করে লেখা আছে। প্রথমে ছোট ফাইল দিয়ে পরীক্ষা করো।
 
-## ফোল্ডার কাঠামো
+
+## v2.3.0 Diagnostics update
+- Activity → Debug log-এ Pairing, Supabase Auth, Realtime, WebRTC DataChannel এবং File Transfer-এর ধাপ দেখা যাবে।
+- Debug log একই browser tab-এর reload-এর পরও `sessionStorage` থেকে পুনরুদ্ধার হবে; সর্বোচ্চ সাম্প্রতিক ২০০টি entry রাখা হয়।
+- JavaScript-এর uncaught error ও unhandled Promise rejection log হবে; Bearer/JWT ধরনের token pattern redact করা হয়।
+- এই আপডেটটি diagnostics উন্নত করে; এটি নিজে Supabase migration চালায় না এবং TURN relay যোগ করে না। ভিন্ন নেটওয়ার্কে STUN-only সংযোগ ব্যর্থ হতে পারে।
+
+## Repository-র বর্তমান ফাইল কাঠামো
+এই commit-এ JavaScript ও icon ফাইলগুলো repository root-এ আছে; `js/`, `assets/`, `tests/` বা `supabase/functions/` ফোল্ডার ধরে নিও না।
+
 ```
-index.html  style.css  config.js  manifest.webmanifest  service-worker.js
-js/app.js        মূল লজিক (login, pairing, WebRTC, reconnect, UI)
-js/transfer.js   ফাইল/টেক্সট ট্রান্সফার ইঞ্জিন
-js/i18n.js       বাংলা + English
-assets/          আইকন (SVG + 192/512/maskable/apple-touch PNG)
-migration-v2.sql                 ← Supabase-এ একবার চালাতে হবে
-supabase/functions/turn-credentials/      ← ঐচ্ছিক TURN (পরীক্ষিত নয়)
-tests/           transfer.test.js  static-check.js  e2e.mjs
+index.html
+style.css
+config.js
+manifest.webmanifest
+service-worker.js
+app.js
+transfer.js
+i18n.js
+icon.svg
+icon-192.png
+icon-512.png
+icon-maskable-512.png
+apple-touch-icon.png
+favicon-32.png
+migration-v2.sql
+migration-v2.1-security.sql
+migration-v2.2-single-active-peer.sql
+migration-v2.3-peer-claim-guard.sql
+README-BN.md
+TESTING-BN.md
 ```
 
 ## A. Supabase সেটআপ (একবার, ~৫ মিনিট)
@@ -70,10 +91,19 @@ select
   has_function_privilege('authenticated','public.nova_reclaim_peer(uuid,text,text)','EXECUTE') as reclaim_granted;
 ```
 
-**গুরুত্বপূর্ণ:** এই migration GitHub-এ তৈরি হয়েছে; Supabase-এ এখনো চালানো হয়নি। এটি database-backed active session lease এবং message-level session checks যোগ করে। এটি hardware-backed বা cryptographic device identity নয়—একই authenticated account-এর অনুমোদিত ডিভাইস-তালিকাই বিশ্বাসের ভিত্তি। আসল Supabase ও iPhone/Chromebook-এ পরীক্ষা না হওয়া পর্যন্ত production security হিসেবে ধরে নিও না।
+**গুরুত্বপূর্ণ:** v2.2 migration-এর পরে v2.3 migration-টিও চালাতে হবে। v2.2-এর আগের claim function-এ অন্য approved device-এর live lease overwrite হওয়ার ঝুঁকি ছিল; v2.3 সেই takeover বন্ধ করে। নতুন migration GitHub-এ আছে, Supabase-এ চালানো এখনো বাকি। এটি database-backed active session lease এবং message-level session checks যোগ করে। এটি hardware-backed বা cryptographic device identity নয়—একই authenticated account-এর অনুমোদিত ডিভাইস-তালিকাই বিশ্বাসের ভিত্তি। আসল Supabase ও iPhone/Chromebook-এ পরীক্ষা না হওয়া পর্যন্ত production security হিসেবে ধরে নিও না।
+
+## A4. Security Fix v2.3 — Active Peer Takeover বন্ধ
+
+v2, v2.1 ও v2.2 migration-এর পরে এটি চালাও।
+
+1. Supabase Dashboard → SQL Editor → New query।
+2. `migration-v2.3-peer-claim-guard.sql`-এর সম্পূর্ণ SQL paste করে Run করো।
+3. এটি নিশ্চিত করে যে অন্য device-এর live lease থাকলে নতুন device সেটি overwrite করতে পারবে না। একই device-এর renewal/reclaim চলবে; মেয়াদ শেষ lease নতুন approved device নিতে পারবে।
+4. এই SQL এখনো Supabase-এ চালানো হয়নি। চালানোর আগে project name/URL NOVA CONNECT-এর কিনা যাচাই করো।
 
 ## B. GitHub Pages
-1. ZIP-এর ভেতরের **সব ফাইল ও ফোল্ডার** (`assets`, `js`, `supabase`, `tests` সহ) repository-র root-এ upload করো।
+1. Repository-র root-এ থাকা বর্তমান ফাইলগুলোই deploy হবে; এই commit-এ `js/`, `assets/`, `supabase/`, `tests/` folder নেই।
 2. Settings → Pages → Deploy from a branch → `main` / `(root)` → Save।
 3. কিছুক্ষণ পর `https://<user>.github.io/<repo>/` খোলো।
 4. আপডেট দিলে `service-worker.js`-এর `VERSION` সংখ্যা বাড়াও; ব্যবহারকারী অ্যাপে "আপডেট করো" বার পাবে।

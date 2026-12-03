@@ -89,14 +89,16 @@
     function sendJSON(obj) {
       if (!dc || dc.readyState !== 'open') throw new Error('not_connected');
       dc.send(JSON.stringify(obj));
+      if (obj && ['offer','accept','reject','end','done','cancel','text'].includes(obj.k)) log('info', 'Transfer control: ' + obj.k);
     }
 
     function attach(channel) {
       dc = channel;
+      log('info', 'Transfer engine attached to DataChannel (' + channel.readyState + ')');
       dc.binaryType = 'arraybuffer';
       dc.bufferedAmountLowThreshold = LOW_WATER;
       dc.onbufferedamountlow = () => wake && wake();
-      dc.onmessage = (e) => onMessage(e.data);
+      dc.onmessage = (e) => { try { onMessage(e.data); } catch (err) { log('error', 'Transfer message handler: ' + ((err && err.message) || String(err))); } };
     }
 
     function detach(reason) {
@@ -124,6 +126,7 @@
 
     // ---------------- SEND ----------------
     function sendFiles(fileList) {
+      log('info', 'Transfer engine: adding ' + fileList.length + ' file(s) to queue');
       for (const file of fileList) {
         const it = { id: uid(), dir: 'out', name: file.name || 'file', size: file.size, mime: file.type || 'application/octet-stream',
           status: 'queued', done: 0, speed: 0, lastT: Date.now(), lastDone: 0, file, createdAt: Date.now() };
@@ -216,6 +219,7 @@
       if (m.k === 'text') {
         if (typeof m.text === 'string') hooks.onText && hooks.onText(m.text.slice(0, MAX_TEXT));
       } else if (m.k === 'offer') {
+        log('info', 'Incoming file offer: ' + safeName(m.name) + ' (' + Number(m.size || 0) + ' bytes)');
         const size = Number(m.size);
         if (!m.id || typeof m.id !== 'string' || !Number.isFinite(size) || size < 0) return;
         const fresh = { id: m.id, dir: 'in', name: safeName(m.name), size, mime: String(m.mime || 'application/octet-stream').slice(0, 100),
@@ -231,11 +235,13 @@
         emit();
         hooks.notify && hooks.notify('incoming', it.name);
       } else if (m.k === 'accept' || m.k === 'reject') {
+        log('info', 'Remote file decision: ' + m.k);
         const r = decisions.get(m.id); if (r) r(m.k);
       } else if (m.k === 'ack') {
         const it = items.get(m.id);
         if (it && it.dir === 'out') { it.acked = Math.max(it.acked || 0, Number(m.n) || 0); wake && wake(); }
       } else if (m.k === 'done') {
+        log('info', 'Remote completed file transfer: ' + (m.ok ? 'success' : 'failed'));
         const r = decisions.get(m.id); if (r) r(m.ok ? 'done:ok' : 'done:' + String(m.reason || 'failed').slice(0, 60));
       } else if (m.k === 'end') {
         finishIn(m);
