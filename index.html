@@ -4,12 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#08111f" id="themeColorMeta">
-  <meta name="description" content="NOVA CONNECT — personal iPhone and Chromebook bridge">
+  <meta name="description" content="NOVA CONNECT — send files and text between your iPhone and Chromebook">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="NOVA">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="format-detection" content="telephone=no">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="icon" href="./favicon-32.png" sizes="32x32" type="image/png">
@@ -18,7 +17,6 @@
   <title>NOVA CONNECT</title>
 </head>
 <body>
-  <!-- Loading splash -->
   <div id="splash" aria-hidden="true">
     <div class="splash-logo"><img src="./icon-192.png" alt="" width="96" height="96"><span class="ring"></span><span class="ring r2"></span></div>
     <div class="splash-name">NOVA CONNECT</div>
@@ -39,148 +37,47 @@
     </div>
 
     <main>
-      <!-- ============ AUTH ============ -->
+      <!-- AUTH -->
       <section id="viewAuth" class="panel">
         <div class="section-title"><div><span class="eyebrow" data-i18n="auth.eyebrow">SECURE ACCESS</span><h2 data-i18n="auth.title">নিজের অ্যাকাউন্টে প্রবেশ</h2></div><span class="pill" data-i18n="auth.private">Private</span></div>
-        <p class="muted" data-i18n="auth.desc">এই অ্যাকাউন্ট শুধু pairing অনুমোদনের জন্য। ফাইল কখনো ক্লাউডে যায় না।</p>
+        <p class="muted" data-i18n="auth.desc">দুই ডিভাইসেই একই Email/Password দিয়ে Sign in করো।</p>
         <label><span data-i18n="auth.email">Email</span><input id="email" type="email" autocomplete="username" inputmode="email" placeholder="you@example.com"></label>
         <label><span data-i18n="auth.password">Password</span><input id="password" type="password" autocomplete="current-password" data-i18n-ph="auth.pwph" placeholder="কমপক্ষে ৮ অক্ষর"></label>
         <div class="actions"><button id="signInBtn" class="primary" data-i18n="auth.signin">Sign in</button><button id="signUpBtn" class="secondary" data-i18n="auth.signup">Create account</button></div>
         <p id="authMsg" class="message" aria-live="polite"></p>
       </section>
 
-      <!-- ============ APP ============ -->
+      <!-- APP -->
       <section id="appRoot" class="hidden">
-
-        <!-- HOME -->
-        <section id="view-home" class="view">
-          <div class="panel hero">
-            <div>
-              <span class="eyebrow" data-i18n="home.eyebrow">DEVICE STATUS</span>
-              <h2 id="stConn" data-i18n="state.idle">সংযোগ নেই</h2>
-              <p class="muted" id="userLabel"></p>
-            </div>
-            <span id="stConnPill" class="pill" data-i18n="pill.waiting">Waiting</span>
-          </div>
-
-          <div class="link-visual" aria-hidden="true">
-            <div class="node"><div class="node-ico">▯</div><b id="stThisName">—</b><small data-i18n="home.thisDevice">এই ডিভাইস</small></div>
-            <div class="beam" id="beam"><i></i><i></i><i></i></div>
-            <div class="node"><div class="node-ico">▭</div><b id="stPeerName">—</b><small data-i18n="home.otherDevice">অন্য ডিভাইস</small></div>
-          </div>
-
-          <div id="retryBanner" class="panel notice hidden">
-            <p id="retryText" class="muted"></p>
-            <div class="actions"><button id="reconnectNowBtn" class="primary small" data-i18n="home.reconnectNow">এখনই আবার চেষ্টা</button></div>
-          </div>
-
+        <section id="view-inbox" class="view">
           <div class="panel">
-            <dl class="info">
-              <div><dt data-i18n="home.network">নেটওয়ার্ক</dt><dd id="stNetwork">—</dd></div>
-              <div><dt data-i18n="home.route">সংযোগের ধরন</dt><dd id="stRoute">—</dd></div>
-              <div><dt data-i18n="home.last">শেষ সংযোগ</dt><dd id="stLast">—</dd></div>
-            </dl>
+            <div class="section-title"><div><span class="eyebrow" data-i18n="send.eyebrow">SEND</span><h2 data-i18n="send.title">পাঠাও</h2></div></div>
+            <label><span data-i18n="send.label">Text বা link</span><textarea id="clipText" rows="3" maxlength="100000" data-i18n-ph="send.ph" placeholder="এখানে লেখো বা Paste করো…"></textarea></label>
             <div class="actions">
-              <button id="resumeBtn" class="secondary hidden" data-i18n="home.resume">আগের session-এ ফিরে যাও</button>
-              <button id="disconnectBtn" class="ghost" disabled data-i18n="home.disconnect">Disconnect</button>
-              <button id="signOutBtn" class="ghost" data-i18n="auth.signout">Sign out</button>
+              <button id="sendTextBtn" class="primary" data-i18n="send.text">Text পাঠাও</button>
+              <button id="pasteBtn" class="secondary" data-i18n="send.paste">Paste</button>
             </div>
-            <p id="homeMsg" class="message" aria-live="polite"></p>
-          </div>
-        </section>
-
-        <!-- DEVICES / PAIRING -->
-        <section id="view-devices" class="view hidden">
-          <div class="panel">
-            <div class="section-title"><div><span class="eyebrow" data-i18n="pair.eyebrow">PAIR</span><h2 data-i18n="pair.title">ডিভাইস Pair করো</h2></div></div>
-            <p class="muted" data-i18n="pair.desc">এক ডিভাইসে Pairing session খোলো, অন্যটিতে QR/লিংক/কোড দিয়ে যোগ দাও।</p>
-            <div class="actions"><button id="createRoomBtn" class="primary" data-i18n="pair.create">Pairing session শুরু করো</button></div>
-
-            <div id="roomBox" class="room-area hidden">
-              <div class="qr-wrap"><div id="qr"></div></div>
-              <div class="code-big" id="pairCodeText">—</div>
-              <p class="muted center" id="roomExpiry"></p>
-              <label><span data-i18n="pair.link">Pairing link</span><input id="pairLinkInput" readonly></label>
-              <div class="actions">
-                <button id="copyCodeBtn" class="secondary" data-i18n="pair.copyCode">কোড কপি</button>
-                <button id="shareLinkBtn" class="secondary" data-i18n="pair.share">লিংক শেয়ার</button>
-                <button id="closeRoomBtn" class="ghost" data-i18n="pair.close">Session বন্ধ</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="panel">
-            <div class="section-title"><div><span class="eyebrow" data-i18n="join.eyebrow">JOIN</span><h2 data-i18n="join.title">কোড দিয়ে যোগ দাও</h2></div></div>
-            <div class="join-row">
-              <label><span data-i18n="join.label">Pairing code</span><input id="joinCodeInput" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="XXXX-XXXX"></label>
-              <button id="joinBtn" class="secondary" data-i18n="join.btn">Join</button>
-            </div>
-            <p class="muted small-text" data-i18n="join.scanHint">QR স্ক্যান করতে ফোনের Camera অ্যাপ ব্যবহার করো; লিংক খুললেই কোড বসে যাবে।</p>
-            <p id="pairMsg" class="message" aria-live="polite"></p>
-          </div>
-
-          <div class="panel">
-            <div class="section-title"><div><span class="eyebrow" data-i18n="members.eyebrow">TRUSTED</span><h2 data-i18n="members.title">যুক্ত ডিভাইস</h2></div><span id="pendingBadge" class="pill warn hidden">0</span></div>
-            <div id="memberList" class="list"></div>
-            <p id="memberEmpty" class="muted" data-i18n="members.empty">এখনো কোনো ডিভাইস যুক্ত নয়।</p>
-          </div>
-        </section>
-
-        <!-- TRANSFER -->
-        <section id="view-transfer" class="view hidden">
-          <div class="panel">
-            <div class="section-title"><div><span class="eyebrow" data-i18n="xfer.eyebrow">DIRECT TRANSFER</span><h2 data-i18n="xfer.title">ফাইল পাঠাও</h2></div><span class="pill green" data-i18n="xfer.nocloud">No cloud storage</span></div>
             <div id="dropZone" class="drop">
-              <p data-i18n="xfer.drop">ফাইল এখানে ছাড়ো, অথবা</p>
-              <label class="file-pick"><span data-i18n="xfer.pick">ফাইল নির্বাচন করো</span><input id="fileInput" type="file" multiple></label>
+              <p data-i18n="send.drop">ফাইল এখানে ছাড়ো, অথবা</p>
+              <label class="file-pick"><span data-i18n="send.pick">ফাইল নির্বাচন করো</span><input id="fileInput" type="file" multiple></label>
             </div>
-            <p id="transferHint" class="muted small-text"></p>
-            <p id="transferMsg" class="message" aria-live="polite"></p>
+            <p id="limitHint" class="muted small-text"></p>
+            <p id="sendMsg" class="message" aria-live="polite"></p>
+            <div id="uploadList" class="list"></div>
           </div>
+
           <div class="panel">
-            <div class="section-title"><div><span class="eyebrow" data-i18n="queue.eyebrow">QUEUE</span><h2 data-i18n="queue.title">Transfer তালিকা</h2></div><button id="clearTransfersBtn" class="ghost small" data-i18n="queue.clear">পরিষ্কার</button></div>
-            <div id="transferList" class="list"></div>
-            <p id="transferEmpty" class="muted" data-i18n="queue.empty">কোনো transfer নেই।</p>
+            <div class="section-title"><div><span class="eyebrow" data-i18n="inbox.eyebrow">INBOX</span><h2 data-i18n="inbox.title">Inbox</h2></div><button id="refreshBtn" class="ghost small" data-i18n="inbox.refresh">রিফ্রেশ</button></div>
+            <p class="muted small-text" data-i18n="inbox.note">দুই ডিভাইসের সবকিছু এখানে দেখা যায়। ২৪ ঘণ্টা পর নিজে মুছে যায়।</p>
+            <div id="itemList" class="list"></div>
+            <p id="itemEmpty" class="muted" data-i18n="inbox.empty">এখনো কিছু নেই।</p>
           </div>
         </section>
 
-        <!-- CLIPBOARD -->
-        <section id="view-clipboard" class="view hidden">
-          <div class="panel">
-            <div class="section-title"><div><span class="eyebrow" data-i18n="clip.eyebrow">CLIPBOARD BRIDGE</span><h2 data-i18n="clip.title">Text পাঠাও</h2></div></div>
-            <label><span data-i18n="clip.label">Text বা link</span><textarea id="clipText" rows="4" maxlength="100000" data-i18n-ph="clip.ph" placeholder="এখানে লেখো বা Paste করো…"></textarea></label>
-            <div class="actions">
-              <button id="sendClipBtn" class="primary" disabled data-i18n="clip.send">পাঠাও</button>
-              <button id="pasteBtn" class="secondary" data-i18n="clip.paste">Clipboard থেকে Paste</button>
-            </div>
-            <p class="muted small-text" data-i18n="clip.note">ব্রাউজার নিরাপত্তার কারণে clipboard নিজে নিজে sync হয় না; তুমি বোতাম চাপলে তবেই পড়া/লেখা হয়।</p>
-            <p id="clipMsg" class="message" aria-live="polite"></p>
-          </div>
-          <div class="panel">
-            <div class="section-title"><div><span class="eyebrow" data-i18n="clip.recvEyebrow">RECEIVED</span><h2 data-i18n="clip.recvTitle">পাওয়া Text</h2></div></div>
-            <div id="receivedList" class="list"></div>
-            <p id="receivedEmpty" class="muted" data-i18n="clip.empty">এখনো কিছু আসেনি।</p>
-          </div>
-        </section>
-
-        <!-- ACTIVITY -->
-        <section id="view-activity" class="view hidden">
-          <div class="panel">
-            <div class="section-title"><div><span class="eyebrow" data-i18n="act.eyebrow">ACTIVITY</span><h2 data-i18n="act.title">ইতিহাস</h2></div><button id="clearHistoryBtn" class="ghost small" data-i18n="act.clear">মুছো</button></div>
-            <div id="historyList" class="list"></div>
-            <p id="historyEmpty" class="muted" data-i18n="act.empty">এখনো কিছু নেই।</p>
-          </div>
-          <div class="panel">
-            <div class="section-title"><div><span class="eyebrow" data-i18n="diag.eyebrow">DIAGNOSTICS</span><h2 data-i18n="diag.title">Debug log</h2></div><button id="copyLogBtn" class="ghost small" data-i18n="diag.copy">কপি</button></div>
-            <p class="muted small-text" data-i18n="diag.note">এতে কোনো password বা token থাকে না।</p>
-            <pre id="logBox" class="log"></pre>
-          </div>
-        </section>
-
-        <!-- SETTINGS -->
         <section id="view-settings" class="view hidden">
           <div class="panel">
             <div class="section-title"><div><span class="eyebrow" data-i18n="set.eyebrow">SETTINGS</span><h2 data-i18n="set.title">সেটিংস</h2></div></div>
+            <p class="muted" id="userLabel"></p>
             <label><span data-i18n="set.deviceName">এই ডিভাইসের নাম</span><input id="deviceNameInput" maxlength="40" autocomplete="off"></label>
             <div class="actions"><button id="saveNameBtn" class="secondary small" data-i18n="set.save">সেভ</button></div>
             <label><span data-i18n="set.language">ভাষা</span>
@@ -190,26 +87,26 @@
           </div>
           <div class="panel">
             <div class="section-title"><div><span class="eyebrow" data-i18n="notif.eyebrow">NOTIFICATIONS</span><h2 data-i18n="notif.title">Notification</h2></div></div>
-            <p class="muted" data-i18n="notif.desc">শুধু NOVA CONNECT-এর নিজের alert (সংযোগ, ফাইল)। iPhone-এর SMS/WhatsApp/ফোন notification পড়া বা Chromebook-এ দেখানো PWA দিয়ে সম্ভব নয়।</p>
+            <p class="muted" data-i18n="notif.desc">অন্য ডিভাইস থেকে কিছু এলে জানাবে (অ্যাপ background-এ থাকলে)। iPhone-এর SMS/WhatsApp notification Chromebook-এ আনা PWA দিয়ে সম্ভব নয়।</p>
             <button id="notifyBtn" class="secondary" data-i18n="notif.enable">Notification চালু করো</button>
-            <label class="check"><input type="checkbox" id="notifyConnChk" checked><span data-i18n="notif.conn">সংযোগ কাটলে/ফিরলে জানাও</span></label>
-            <label class="check"><input type="checkbox" id="notifyXferChk" checked><span data-i18n="notif.xfer">ফাইল আসলে/শেষ হলে জানাও</span></label>
+            <label class="check"><input type="checkbox" id="notifyChk" checked><span data-i18n="notif.chk">নতুন item এলে জানাও</span></label>
             <p id="notifyMsg" class="message" aria-live="polite"></p>
           </div>
           <div class="panel">
             <div class="section-title"><div><span class="eyebrow" data-i18n="priv.eyebrow">PRIVACY</span><h2 data-i18n="priv.title">গোপনীয়তা</h2></div></div>
-            <p class="muted" data-i18n="priv.desc">ফাইল ও text সরাসরি ডিভাইস থেকে ডিভাইসে যায়। Supabase-এ শুধু login, pairing তথ্য ও সাময়িক সংযোগ-বার্তা থাকে।</p>
-            <div class="actions"><button id="forgetBtn" class="ghost" data-i18n="priv.forget">এই ডিভাইসের সংরক্ষিত তথ্য মুছো</button></div>
-            <footer><span id="versionText">v2.0</span></footer>
+            <p class="muted" data-i18n="priv.desc">ফাইল সাময়িকভাবে তোমার Supabase-এর প্রাইভেট Storage-এ থাকে; শুধু তোমার অ্যাকাউন্ট পড়তে পারে। ২৪ ঘণ্টা পর বা "মুছো" চাপলে মুছে যায়।</p>
+            <div class="actions"><button id="signOutBtn" class="ghost" data-i18n="auth.signout">Sign out</button><button id="forgetBtn" class="ghost" data-i18n="priv.forget">এই ডিভাইসের তথ্য মুছো</button></div>
+          </div>
+          <div class="panel">
+            <div class="section-title"><div><span class="eyebrow" data-i18n="diag.eyebrow">DIAGNOSTICS</span><h2 data-i18n="diag.title">Debug log</h2></div><button id="copyLogBtn" class="ghost small" data-i18n="diag.copy">কপি</button></div>
+            <p class="muted small-text" data-i18n="diag.note">এতে কোনো password বা token থাকে না।</p>
+            <pre id="logBox" class="log"></pre>
+            <footer><span id="versionText">v3.0</span></footer>
           </div>
         </section>
 
         <nav id="nav" class="nav" aria-label="Main">
-          <button data-view="home" class="active"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg><span data-i18n="nav.home">Home</span></button>
-          <button data-view="devices"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/></svg><span data-i18n="nav.devices">Devices</span><i id="navBadge" class="badge hidden"></i></button>
-          <button data-view="transfer"><svg viewBox="0 0 24 24"><path d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4"/></svg><span data-i18n="nav.transfer">Files</span></button>
-          <button data-view="clipboard"><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM7 5H5v16h14V5h-2"/></svg><span data-i18n="nav.clipboard">Text</span></button>
-          <button data-view="activity"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/></svg><span data-i18n="nav.activity">Activity</span></button>
+          <button data-view="inbox" class="active"><svg viewBox="0 0 24 24"><path d="M7 4v14M3 14l4 4 4-4M17 20V6M13 10l4-4 4 4"/></svg><span data-i18n="nav.inbox">Inbox</span></button>
           <button data-view="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M6 15v4"/></svg><span data-i18n="nav.settings">Settings</span></button>
         </nav>
       </section>
@@ -219,10 +116,8 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <script src="./config.js"></script>
   <script src="./i18n.js"></script>
-  <script src="./transfer.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
