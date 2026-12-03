@@ -33,7 +33,7 @@
   // ------------------------------------------------------------------ log / history / toast
   const logs = [];
   function log(level, msg) {
-    const line = `${new Date().toTimeString().slice(0, 8)} ${level.toUpperCase().padEnd(5)} ${String(msg).replace(/(Bearer\\s+)[^\\s]+/gi, '$1[redacted]').replace(/(sb_secret_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]{20,})/g, '[redacted]')}`;
+    const line = `${new Date().toTimeString().slice(0, 8)} ${level.toUpperCase().padEnd(5)} ${String(msg).replace(/(Bearer +)[^ ]+/gi, '$1[redacted]').replace(/(sb_secret_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]{20,})/g, '[redacted]')}`;
     logs.push(line); if (logs.length > 200) logs.shift();
     try { sessionStorage.setItem('nova.debugLog', logs.join('\n')); } catch (_) {}
     (level === 'error' ? console.error : console.log)('[nova]', line);
